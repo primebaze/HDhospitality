@@ -13,12 +13,12 @@ export interface Job {
   active: boolean;
 }
 
-export async function GET() {
-  const { data, error } = await supabase
-    .from("jobs")
-    .select("*")
-    .order("created_at", { ascending: false });
+export async function GET(req: NextRequest) {
+  const isAdmin = !requireAdmin(req);
+  let query = supabase.from("jobs").select("*").order("created_at", { ascending: false });
+  if (!isAdmin) query = query.eq("active", true);
 
+  const { data, error } = await query;
   if (error) return serverError(error);
   return NextResponse.json(data);
 }

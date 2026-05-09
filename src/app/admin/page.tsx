@@ -91,7 +91,7 @@ export default function AdminPage() {
   // ── Load ──────────────────────────────────────────────────────────────────
   const loadJobs = async () => {
     setLJ(true);
-    const res = await fetch("/api/jobs");
+    const res = await fetch("/api/jobs", { headers: { "x-admin-token": pw } });
     const data = await res.json();
     setJobs(Array.isArray(data) ? data : []);
     setLJ(false);
@@ -348,7 +348,7 @@ export default function AdminPage() {
                       </tr>
                     </thead>
                     <tbody>
-                      {[...filteredApps].reverse().map((app,i)=>(
+                      {filteredApps.map((app,i)=>(
                         <tr key={app.id} style={{ borderBottom:i<filteredApps.length-1?"1px solid var(--border)":"none", background:"#fff" }}>
                           <td style={{ padding:"14px 16px" }}>
                             <div style={{ fontWeight:500, color:"var(--ink)" }}>{app.name}</div>
@@ -502,7 +502,7 @@ export default function AdminPage() {
               {/* Notes */}
               <div>
                 <div style={{ fontSize:10, letterSpacing:"0.25em", textTransform:"uppercase", color:"rgba(244,239,228,0.3)", marginBottom:8 }}>Internal Notes</div>
-                <textarea defaultValue={viewApp.notes} rows={3}
+                <textarea key={viewApp.id} defaultValue={viewApp.notes} rows={3}
                   onBlur={e => saveNotes(viewApp, e.target.value)}
                   placeholder="Add notes…"
                   style={{ ...S.panelInput, resize:"vertical" }} />

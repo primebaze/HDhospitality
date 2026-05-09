@@ -17,7 +17,7 @@ export default function CareersPage() {
   useEffect(() => {
     fetch("/api/jobs")
       .then(r => r.json())
-      .then((data: Job[]) => setJobs(data.filter(j => j.active)));
+      .then((data) => setJobs(Array.isArray(data) ? data.filter((j: Job) => j.active) : []));
   }, []);
 
   return (
