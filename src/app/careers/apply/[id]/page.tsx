@@ -91,13 +91,21 @@ export default function ApplyPage() {
     Object.entries(form).forEach(([k, v]) => fd.append(k, v));
     if (file) fd.append("cv", file);
 
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 30_000);
+
     try {
-      const res = await fetch("/api/applications", { method: "POST", body: fd });
+      const res = await fetch("/api/applications", { method: "POST", body: fd, signal: controller.signal });
+      clearTimeout(timeout);
       const data = await res.json();
-      if (!res.ok) { setError(data.error ?? "Submission failed."); setSubmitting(false); return; }
+      if (!res.ok) { setError(data.error ?? "Submission failed. Please try again."); setSubmitting(false); return; }
       setDone(true);
-    } catch {
-      setError("Network error. Please try again.");
+    } catch (err) {
+      clearTimeout(timeout);
+      const msg = err instanceof Error && err.name === "AbortError"
+        ? "Request timed out. Please check your connection and try again."
+        : "Network error. Please try again.";
+      setError(msg);
     }
     setSubmitting(false);
   };

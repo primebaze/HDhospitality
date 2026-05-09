@@ -8,6 +8,8 @@ import { requireAdmin } from "@/lib/adminAuth";
 import { rateLimit, getIp } from "@/lib/rateLimit";
 import { serverError } from "@/lib/apiError";
 
+export const maxDuration = 60; // allow up to 60s for file upload + DB + emails
+
 const MAX_SIZE = 10 * 1024 * 1024;
 
 const ALLOWED_EXTENSIONS = new Set([".pdf", ".doc", ".docx", ".jpg", ".jpeg", ".png"]);
