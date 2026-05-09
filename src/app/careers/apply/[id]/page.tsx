@@ -45,13 +45,13 @@ export default function ApplyPage() {
   const [error, setError]   = useState("");
 
   useEffect(() => {
-    fetch("/api/jobs")
-      .then(r => r.json())
-      .then((jobs: Job[]) => {
-        const found = jobs.find(j => j.id === id && j.active);
-        if (found) setJob(found);
+    fetch(`/api/jobs/${id}`)
+      .then(r => r.ok ? r.json() : null)
+      .then((data: Job | null) => {
+        if (data?.id) setJob(data);
         else setNotFound(true);
-      });
+      })
+      .catch(() => setNotFound(true));
   }, [id]);
 
   const set = (k: string) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
