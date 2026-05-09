@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import type { Job } from "@/app/api/jobs/route";
 
@@ -95,7 +96,7 @@ export default function CareersPage() {
                           <p style={{fontSize:14,lineHeight:1.8,color:"rgba(244,239,228,0.5)",marginBottom:24,maxWidth:600}}>
                             {job.description}
                           </p>
-                          <a href={`mailto:hello@hdrestaurantgroup.com?subject=Application – ${encodeURIComponent(job.title)}`}
+                          <Link href={`/careers/apply/${job.id}`}
                             style={{
                               display:"inline-flex",alignItems:"center",gap:10,
                               padding:"12px 28px",background:"var(--rust)",color:"var(--cream)",
@@ -104,7 +105,7 @@ export default function CareersPage() {
                             }}
                             onMouseEnter={e => (e.currentTarget as HTMLElement).style.background="var(--rust-2)"}
                             onMouseLeave={e => (e.currentTarget as HTMLElement).style.background="var(--rust)"}
-                          >Apply Now ↗</a>
+                          >Apply Now ↗</Link>
                         </div>
                       </motion.div>
                     )}
