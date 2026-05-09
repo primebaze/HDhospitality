@@ -107,27 +107,47 @@ export default function ApplyPage() {
     setFieldErrors({});
     setSubmitting(true);
 
-    const fd = new FormData();
-    fd.append("jobId",    job.id);
-    fd.append("jobTitle", job.title);
-    Object.entries(form).forEach(([k, v]) => fd.append(k, v));
-    if (file) fd.append("cv", file);
-
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 30_000);
-
     try {
-      const res = await fetch("/api/applications", { method: "POST", body: fd, signal: controller.signal });
-      clearTimeout(timeout);
+      // Step 1: get a presigned upload URL from the server
+      let cvPath: string | null = null;
+      if (file) {
+        const ext = "." + (file.name.split(".").pop()?.toLowerCase() ?? "");
+        const presignRes = await fetch("/api/uploads/presign", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ext }),
+        });
+        if (!presignRes.ok) {
+          const d = await presignRes.json();
+          setError(d.error ?? "Could not prepare file upload. Please try again.");
+          setSubmitting(false); return;
+        }
+        const { signedUrl, path } = await presignRes.json();
+
+        // Step 2: upload file directly to Supabase (bypasses Vercel timeout)
+        const uploadRes = await fetch(signedUrl, {
+          method: "PUT",
+          headers: { "Content-Type": file.type || "application/octet-stream" },
+          body: file,
+        });
+        if (!uploadRes.ok) {
+          setError("File upload failed. Please try again.");
+          setSubmitting(false); return;
+        }
+        cvPath = path;
+      }
+
+      // Step 3: submit form data (no file — just the storage path)
+      const res = await fetch("/api/applications", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...form, jobId: job.id, jobTitle: job.title, cvPath }),
+      });
       const data = await res.json();
       if (!res.ok) { setError(data.error ?? "Submission failed. Please try again."); setSubmitting(false); return; }
       setDone(true);
-    } catch (err) {
-      clearTimeout(timeout);
-      const msg = err instanceof Error && err.name === "AbortError"
-        ? "Request timed out. Please check your connection and try again."
-        : "Network error. Please try again.";
-      setError(msg);
+    } catch {
+      setError("Network error. Please try again.");
     }
     setSubmitting(false);
   };
