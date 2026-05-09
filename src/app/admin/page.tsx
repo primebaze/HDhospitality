@@ -125,34 +125,34 @@ export default function AdminPage() {
 
   const saveJob = async (e: React.FormEvent) => {
     e.preventDefault(); setSaving(true);
-    if (editing) await fetch(`/api/jobs/${editing.id}`, { method:"PUT", headers:{"Content-Type":"application/json"}, body:JSON.stringify(form) });
-    else         await fetch("/api/jobs",                { method:"POST",headers:{"Content-Type":"application/json"}, body:JSON.stringify(form) });
+    if (editing) await fetch(`/api/jobs/${editing.id}`, { method:"PUT", headers:{"Content-Type":"application/json","x-admin-token":pw}, body:JSON.stringify(form) });
+    else         await fetch("/api/jobs",                { method:"POST",headers:{"Content-Type":"application/json","x-admin-token":pw}, body:JSON.stringify(form) });
     await loadJobs(); setSaving(false); closeJobPanel();
   };
   const toggleActive = async (j: Job) => {
-    await fetch(`/api/jobs/${j.id}`, { method:"PUT", headers:{"Content-Type":"application/json"}, body:JSON.stringify({...j,active:!j.active}) });
+    await fetch(`/api/jobs/${j.id}`, { method:"PUT", headers:{"Content-Type":"application/json","x-admin-token":pw}, body:JSON.stringify({...j,active:!j.active}) });
     await loadJobs();
   };
   const delJob = async (j: Job) => {
     if (!confirm(`Delete "${j.title}"?`)) return;
-    await fetch(`/api/jobs/${j.id}`, { method:"DELETE" });
+    await fetch(`/api/jobs/${j.id}`, { method:"DELETE", headers:{"x-admin-token":pw} });
     await loadJobs();
   };
 
   // ── Application actions ───────────────────────────────────────────────────
   const updateStatus = async (app: Application, status: AppStatus) => {
-    await fetch(`/api/applications/${app.id}`, { method:"PATCH", headers:{"Content-Type":"application/json"}, body:JSON.stringify({ status }) });
+    await fetch(`/api/applications/${app.id}`, { method:"PATCH", headers:{"Content-Type":"application/json","x-admin-token":pw}, body:JSON.stringify({ status }) });
     await loadApps();
     if (viewApp?.id === app.id) setViewApp({ ...viewApp, status });
   };
 
   const saveNotes = async (app: Application, notes: string) => {
-    await fetch(`/api/applications/${app.id}`, { method:"PATCH", headers:{"Content-Type":"application/json"}, body:JSON.stringify({ notes }) });
+    await fetch(`/api/applications/${app.id}`, { method:"PATCH", headers:{"Content-Type":"application/json","x-admin-token":pw}, body:JSON.stringify({ notes }) });
   };
 
   const delApp = async (app: Application) => {
     if (!confirm(`Delete application from "${app.name}"?`)) return;
-    await fetch(`/api/applications/${app.id}`, { method:"DELETE" });
+    await fetch(`/api/applications/${app.id}`, { method:"DELETE", headers:{"x-admin-token":pw} });
     setViewApp(null); setPanel(null);
     await loadApps();
   };
@@ -163,8 +163,8 @@ export default function AdminPage() {
     setES(true); setED("");
     // Save dates to record
     await fetch(`/api/applications/${viewApp.id}`, {
-      method:"PATCH", headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({ status:"interview", interviewDate:iDate, interviewTime:iTime, interviewLocation:iLoc }), // PATCH handler maps these keys
+      method:"PATCH", headers:{"Content-Type":"application/json","x-admin-token":pw},
+      body:JSON.stringify({ status:"interview", interviewDate:iDate, interviewTime:iTime, interviewLocation:iLoc }),
     });
     const res = await sendEmail({
       type:"interview", to:viewApp.email, name:viewApp.name, jobTitle:viewApp.job_title,
