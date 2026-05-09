@@ -6,7 +6,7 @@ import { useIsMobile } from "@/hooks/useIsMobile";
 
 const links: [string, string][] = [["/#portfolio", "Portfolio"], ["/contact", "Contact"], ["/careers", "Careers"]];
 
-export default function Nav() {
+export default function Nav({ solid = false }: { solid?: boolean }) {
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const isMobile = useIsMobile();
@@ -19,7 +19,7 @@ export default function Nav() {
 
   useEffect(() => { if (!isMobile) setMenuOpen(false); }, [isMobile]);
 
-  const active = scrolled || menuOpen;
+  const active = solid || scrolled || menuOpen;
 
   return (
     <>

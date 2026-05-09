@@ -2,10 +2,10 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
 import dynamic from "next/dynamic";
-import Link from "next/link";
 import { useIsMobile } from "@/hooks/useIsMobile";
 
 const Cursor = dynamic(() => import("@/components/Cursor"), { ssr: false });
+const Nav    = dynamic(() => import("@/components/Nav"),    { ssr: false });
 
 const FIELDS = [
   { id: "name",    label: "Full Name",     type: "text",  required: true  },
@@ -33,17 +33,7 @@ export default function ContactPage() {
   return (
     <>
       <Cursor />
-
-      {/* Nav strip */}
-      <header style={{ position:"fixed", top:0, left:0, right:0, zIndex:100, display:"flex", alignItems:"center", justifyContent:"space-between", padding: isMobile ? "18px 24px" : "24px 48px", background:"rgba(244,239,228,0.96)", backdropFilter:"blur(20px)", borderBottom:"1px solid var(--border)" }}>
-        <Link href="/" style={{ fontFamily:"var(--font-cormorant)", fontSize: isMobile ? 14 : 17, fontWeight:500, letterSpacing:"0.1em", color:"var(--ink)", textDecoration:"none", textTransform:"uppercase" }}>
-          HD Restaurant Group
-        </Link>
-        <Link href="/" style={{ fontSize:11, letterSpacing:"0.16em", textTransform:"uppercase", color:"var(--muted)", textDecoration:"none", display:"flex", alignItems:"center", gap:8, transition:"color 0.2s" }}
-          onMouseEnter={e => ((e.currentTarget as HTMLElement).style.color="var(--ink)")}
-          onMouseLeave={e => ((e.currentTarget as HTMLElement).style.color="var(--muted)")}
-        >← Back</Link>
-      </header>
+      <Nav solid />
 
       <main style={{ minHeight:"100svh", background:"var(--cream)", paddingTop: isMobile ? 80 : 100 }}>
         <div style={{ maxWidth:1100, margin:"0 auto", padding: isMobile ? "60px 24px 80px" : "80px 60px 120px", display:"grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: isMobile ? 48 : 100, alignItems:"start" }}>
