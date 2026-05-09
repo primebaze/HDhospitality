@@ -51,7 +51,7 @@ export default function Contact() {
               onMouseLeave={e => { (e.currentTarget as HTMLElement).style.color = "var(--muted)"; }}>
               hello@hdrestaurantgroup.com
             </a>
-            <span style={{ fontSize:13, color:"var(--muted)", letterSpacing:"0.04em" }}>+1 (234) 567-890</span>
+            <span style={{ fontSize:13, color:"var(--muted)", letterSpacing:"0.04em" }}>020 3904 6977</span>
           </div>
         </motion.div>
       </div>

@@ -4,10 +4,10 @@ import { useRef } from "react";
 import { useIsMobile } from "@/hooks/useIsMobile";
 
 const concepts = [
-  { num:"01", tag:"Fine Dining",   name:"The Amber Room",  year:"2019", location:"New York, NY",  bg:"#1C1007", accent:"#C4533A" },
-  { num:"02", tag:"Cocktail Bar",  name:"Dusk & Co.",       year:"2021", location:"Chicago, IL",   bg:"#0A0A14", accent:"#6B7FBB" },
-  { num:"03", tag:"Modern Bistro", name:"Field & Table",    year:"2018", location:"Austin, TX",    bg:"#081408", accent:"#6B9B58" },
-  { num:"04", tag:"Fast Casual",   name:"Harbor Kitchen",   year:"2022", location:"Miami, FL",     bg:"#140808", accent:"#BB6B6B" },
+  { num:"01", tag:"Fine Dining",   name:"The Amber Room",  year:"2019", location:"London, UK", bg:"#1C1007", accent:"#C4533A" },
+  { num:"02", tag:"Cocktail Bar",  name:"Dusk & Co.",       year:"2021", location:"London, UK", bg:"#0A0A14", accent:"#6B7FBB" },
+  { num:"03", tag:"Modern Bistro", name:"Field & Table",    year:"2018", location:"London, UK", bg:"#081408", accent:"#6B9B58" },
+  { num:"04", tag:"Fast Casual",   name:"Harbor Kitchen",   year:"2022", location:"London, UK", bg:"#140808", accent:"#BB6B6B" },
 ];
 
 export default function Concepts() {

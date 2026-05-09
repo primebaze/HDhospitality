@@ -97,8 +97,8 @@ export default function ContactPage() {
             <div style={{ display:"flex", flexDirection:"column", gap:24, paddingTop:32, borderTop:`1px solid ${D.border}` }}>
               {[
                 { label:"Email",   value:"hello@hdrestaurantgroup.com", href:"mailto:hello@hdrestaurantgroup.com" },
-                { label:"Phone",   value:"+1 (234) 567-890" },
-                { label:"Offices", value:"New York · Los Angeles · Chicago" },
+                { label:"Phone",   value:"020 3904 6977" },
+                { label:"Office",  value:"London, UK" },
               ].map(item => (
                 <div key={item.label}>
                   <div style={{ fontSize:10, letterSpacing:"0.3em", textTransform:"uppercase", color:D.muted, marginBottom:6 }}>{item.label}</div>

@@ -4,9 +4,7 @@ import { useRef } from "react";
 import { useIsMobile } from "@/hooks/useIsMobile";
 
 const offices = [
-  { city: "New York",    address: "123 Fifth Ave, Suite 800" },
-  { city: "Los Angeles", address: "456 Sunset Blvd, Suite 200" },
-  { city: "Chicago",     address: "789 Michigan Ave, Suite 300" },
+  { city: "London, UK", address: "London, UK" },
 ];
 
 export default function CTA() {
@@ -46,7 +44,7 @@ export default function CTA() {
             style={{ display: "flex", flexDirection: "column", gap: 20, paddingBottom: isMobile ? 0 : 8 }}
           >
             <div style={{ fontSize: 12, color: "var(--muted)", letterSpacing: "0.1em" }}>hello@hdrestaurantgroup.com</div>
-            <div style={{ fontSize: 12, color: "var(--muted)", letterSpacing: "0.1em" }}>+1 (234) 567-890</div>
+            <div style={{ fontSize: 12, color: "var(--muted)", letterSpacing: "0.1em" }}>020 3904 6977</div>
             <motion.a href="mailto:hello@hdrestaurantgroup.com"
               whileHover={{ scale: 1.03 }}
               style={{
