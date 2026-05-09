@@ -11,6 +11,14 @@ export default function Footer() {
           HD Restaurant Group
         </span>
         <span style={{ fontSize: 11, color: "rgba(244,239,228,0.25)" }}>© 2026 All rights reserved.</span>
+        <span style={{ fontSize: 11, color: "rgba(244,239,228,0.22)" }}>
+          Crafted and Designed By{" "}
+          <a href="https://bazeflix.co.uk" target="_blank" rel="noopener noreferrer"
+            style={{ color: "rgba(244,239,228,0.45)", textDecoration: "none", transition: "color 0.2s" }}
+            onMouseEnter={(e) => ((e.target as HTMLElement).style.color = "var(--cream)")}
+            onMouseLeave={(e) => ((e.target as HTMLElement).style.color = "rgba(244,239,228,0.45)")}
+          >Bazeflix</a>
+        </span>
         <div style={{ display: "flex", gap: 24 }}>
           {[["Instagram","https://instagram.com"],["LinkedIn","https://linkedin.com"],["Twitter","https://twitter.com"]].map(([l, url]) => (
             <a key={l} href={url} target="_blank" rel="noopener noreferrer"
