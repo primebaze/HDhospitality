@@ -6,5 +6,14 @@ export const metadata: Metadata = {
 };
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
-  return <>{children}</>;
+  return (
+    <div style={{ cursor: "auto" }}>
+      <style>{`
+        .admin-root, .admin-root * { cursor: auto !important; }
+        .admin-root button, .admin-root a, .admin-root [role="button"] { cursor: pointer !important; }
+        .admin-root input, .admin-root textarea, .admin-root select { cursor: text !important; }
+      `}</style>
+      <div className="admin-root">{children}</div>
+    </div>
+  );
 }
