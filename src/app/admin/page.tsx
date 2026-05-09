@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useIsMobile } from "@/hooks/useIsMobile";
 import type { Job } from "@/app/api/jobs/route";
 
 // Password is never stored client-side — validated server-side via /api/admin/verify
@@ -53,6 +54,7 @@ function sendEmail(payload: Record<string, string>, token: string) {
 }
 
 export default function AdminPage() {
+  const isMobile = useIsMobile();
   const [authed, setAuthed]     = useState(false);
   const [pw, setPw]             = useState("");
   const [pwError, setPwError]   = useState(false);
@@ -231,67 +233,67 @@ export default function AdminPage() {
     <div style={{ minHeight:"100svh", background:"#F7F4EE", fontFamily:"var(--font-inter),sans-serif" }}>
 
       {/* Top bar */}
-      <div style={{ background:"var(--ink)", padding:"16px 32px", display:"flex", alignItems:"center", justifyContent:"space-between" }}>
-        <span style={{ fontFamily:"var(--font-cormorant)", fontSize:18, fontWeight:500, letterSpacing:"0.1em", color:"var(--cream)", textTransform:"uppercase" }}>
-          HD Restaurant Group — Admin
+      <div style={{ background:"var(--ink)", padding: isMobile ? "14px 16px" : "16px 32px", display:"flex", alignItems:"center", justifyContent:"space-between" }}>
+        <span style={{ fontFamily:"var(--font-cormorant)", fontSize: isMobile ? 15 : 18, fontWeight:500, letterSpacing:"0.08em", color:"var(--cream)", textTransform:"uppercase" }}>
+          {isMobile ? "HD Admin" : "HD Restaurant Group — Admin"}
         </span>
-        <div style={{ display:"flex", gap:20, alignItems:"center" }}>
-          <Link href="/careers" target="_blank" style={{ fontSize:11, color:"rgba(244,239,228,0.4)", textDecoration:"none", letterSpacing:"0.1em" }}>View Careers ↗</Link>
+        <div style={{ display:"flex", gap:16, alignItems:"center" }}>
+          {!isMobile && <Link href="/careers" target="_blank" style={{ fontSize:11, color:"rgba(244,239,228,0.4)", textDecoration:"none", letterSpacing:"0.1em" }}>View Careers ↗</Link>}
           <button onClick={() => setAuthed(false)} style={{ fontSize:11, color:"rgba(244,239,228,0.4)", background:"none", border:"none", cursor:"pointer", letterSpacing:"0.1em" }}>Log out</button>
         </div>
       </div>
 
       {/* Tabs */}
-      <div style={{ background:"var(--ink)", borderTop:"1px solid rgba(244,239,228,0.08)", display:"flex", padding:"0 32px" }}>
+      <div style={{ background:"var(--ink)", borderTop:"1px solid rgba(244,239,228,0.08)", display:"flex", padding: isMobile ? "0 16px" : "0 32px" }}>
         {(["jobs","applications"] as const).map(t => (
           <button key={t} onClick={() => setTab(t)} style={{
-            padding:"14px 0", marginRight:32, background:"none", border:"none", cursor:"pointer",
-            fontSize:11, letterSpacing:"0.2em", textTransform:"uppercase",
+            padding:"12px 0", marginRight: isMobile ? 20 : 32, background:"none", border:"none", cursor:"pointer",
+            fontSize:11, letterSpacing:"0.15em", textTransform:"uppercase",
             color: tab===t ? "var(--cream)" : "rgba(244,239,228,0.3)",
             borderBottom: tab===t ? "1px solid var(--rust)" : "1px solid transparent",
-            transition:"color 0.2s",
+            transition:"color 0.2s", whiteSpace:"nowrap",
           }}>
-            {t==="jobs" ? `Job Openings (${jobs.length})` : `Applications (${apps.length})`}
+            {t==="jobs" ? `Jobs (${jobs.length})` : `Applications (${apps.length})`}
           </button>
         ))}
       </div>
 
-      <div style={{ maxWidth:1200, margin:"0 auto", padding:"48px 32px" }}>
+      <div style={{ maxWidth:1200, margin:"0 auto", padding: isMobile ? "24px 16px" : "48px 32px" }}>
 
         {/* ══ JOBS TAB ══════════════════════════════════════════════════════ */}
         {tab === "jobs" && (
           <>
-            <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:32 }}>
+            <div style={{ display:"flex", alignItems: isMobile ? "flex-start" : "center", flexDirection: isMobile ? "column" : "row", justifyContent:"space-between", gap:16, marginBottom:24 }}>
               <div>
-                <h1 style={{ fontSize:22, fontWeight:500, color:"var(--ink)", marginBottom:4 }}>Job Openings</h1>
+                <h1 style={{ fontSize:20, fontWeight:500, color:"var(--ink)", marginBottom:4 }}>Job Openings</h1>
                 <p style={{ fontSize:13, color:"var(--muted)" }}>{jobs.length} total · {jobs.filter(j=>j.active).length} active</p>
               </div>
-              <button onClick={openCreate} style={{ padding:"11px 24px", background:"var(--ink)", color:"var(--cream)", border:"none", fontSize:11, letterSpacing:"0.16em", textTransform:"uppercase", cursor:"pointer", transition:"background 0.2s" }}
+              <button onClick={openCreate} style={{ padding:"11px 24px", background:"var(--ink)", color:"var(--cream)", border:"none", fontSize:11, letterSpacing:"0.16em", textTransform:"uppercase", cursor:"pointer", whiteSpace:"nowrap" }}
                 onMouseEnter={e=>(e.currentTarget as HTMLElement).style.background="var(--rust)"}
                 onMouseLeave={e=>(e.currentTarget as HTMLElement).style.background="var(--ink)"}
               >+ Add Opening</button>
             </div>
 
             {loadingJobs ? <p style={{ color:"var(--muted)", fontSize:14 }}>Loading…</p> : (
-              <div style={{ background:"#fff", border:"1px solid var(--border)", overflow:"hidden" }}>
+              <div style={{ background:"#fff", border:"1px solid var(--border)", overflowX:"auto" }}>
                 {jobs.length===0 ? <p style={{ padding:32, fontSize:14, color:"var(--muted)", textAlign:"center" }}>No openings yet.</p> : (
-                  <table style={{ width:"100%", borderCollapse:"collapse", fontSize:13 }}>
+                  <table style={{ width:"100%", borderCollapse:"collapse", fontSize:13, minWidth: isMobile ? 520 : "unset" }}>
                     <thead>
                       <tr style={{ background:"#F7F4EE", borderBottom:"1px solid var(--border)" }}>
                         {["Title","Department","Location","Type","Status","Actions"].map(h=>(
-                          <th key={h} style={{ padding:"12px 16px", textAlign:"left", fontSize:10, letterSpacing:"0.2em", textTransform:"uppercase", color:"var(--muted)", fontWeight:500 }}>{h}</th>
+                          <th key={h} style={{ padding:"12px 16px", textAlign:"left", fontSize:10, letterSpacing:"0.2em", textTransform:"uppercase", color:"var(--muted)", fontWeight:500, whiteSpace:"nowrap" }}>{h}</th>
                         ))}
                       </tr>
                     </thead>
                     <tbody>
                       {jobs.map((job,i)=>(
                         <tr key={job.id} style={{ borderBottom:i<jobs.length-1?"1px solid var(--border)":"none", background:"#fff" }}>
-                          <td style={{ padding:"14px 16px", fontWeight:500, color:"var(--ink)" }}>{job.title}</td>
-                          <td style={{ padding:"14px 16px", color:"var(--muted)" }}>{job.department}</td>
-                          <td style={{ padding:"14px 16px", color:"var(--muted)" }}>{job.location}</td>
-                          <td style={{ padding:"14px 16px", color:"var(--muted)" }}>{job.type}</td>
+                          <td style={{ padding:"14px 16px", fontWeight:500, color:"var(--ink)", whiteSpace:"nowrap" }}>{job.title}</td>
+                          <td style={{ padding:"14px 16px", color:"var(--muted)", whiteSpace:"nowrap" }}>{job.department}</td>
+                          <td style={{ padding:"14px 16px", color:"var(--muted)", whiteSpace:"nowrap" }}>{job.location}</td>
+                          <td style={{ padding:"14px 16px", color:"var(--muted)", whiteSpace:"nowrap" }}>{job.type}</td>
                           <td style={{ padding:"14px 16px" }}>
-                            <button onClick={()=>toggleActive(job)} style={{ padding:"4px 12px", border:"none", borderRadius:100, fontSize:11, cursor:"pointer", background:job.active?"rgba(196,83,58,0.1)":"rgba(15,14,13,0.07)", color:job.active?"var(--rust)":"var(--muted)", fontWeight:500 }}>
+                            <button onClick={()=>toggleActive(job)} style={{ padding:"4px 12px", border:"none", borderRadius:100, fontSize:11, cursor:"pointer", background:job.active?"rgba(196,83,58,0.1)":"rgba(15,14,13,0.07)", color:job.active?"var(--rust)":"var(--muted)", fontWeight:500, whiteSpace:"nowrap" }}>
                               {job.active?"Active":"Hidden"}
                             </button>
                           </td>
@@ -314,12 +316,12 @@ export default function AdminPage() {
         {/* ══ APPLICATIONS TAB ══════════════════════════════════════════════ */}
         {tab === "applications" && (
           <>
-            <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:24 }}>
+            <div style={{ display:"flex", alignItems: isMobile ? "flex-start" : "center", flexDirection: isMobile ? "column" : "row", justifyContent:"space-between", gap:16, marginBottom:20 }}>
               <div>
-                <h1 style={{ fontSize:22, fontWeight:500, color:"var(--ink)", marginBottom:4 }}>Applications</h1>
+                <h1 style={{ fontSize:20, fontWeight:500, color:"var(--ink)", marginBottom:4 }}>Applications</h1>
                 <p style={{ fontSize:13, color:"var(--muted)" }}>{apps.length} total · {apps.filter(a=>a.status==="pending").length} pending</p>
               </div>
-              <button onClick={loadApps} style={{ padding:"9px 20px", background:"transparent", color:"var(--ink)", border:"1px solid var(--border-strong)", fontSize:11, letterSpacing:"0.16em", textTransform:"uppercase", cursor:"pointer" }}>Refresh</button>
+              <button onClick={loadApps} style={{ padding:"9px 20px", background:"transparent", color:"var(--ink)", border:"1px solid var(--border-strong)", fontSize:11, letterSpacing:"0.16em", textTransform:"uppercase", cursor:"pointer", whiteSpace:"nowrap" }}>Refresh</button>
             </div>
 
             {/* Status filter pills */}
@@ -337,13 +339,13 @@ export default function AdminPage() {
             </div>
 
             {loadingApps ? <p style={{ color:"var(--muted)", fontSize:14 }}>Loading…</p> : (
-              <div style={{ background:"#fff", border:"1px solid var(--border)", overflow:"hidden" }}>
+              <div style={{ background:"#fff", border:"1px solid var(--border)", overflowX:"auto" }}>
                 {filteredApps.length===0 ? <p style={{ padding:32, fontSize:14, color:"var(--muted)", textAlign:"center" }}>No applications.</p> : (
-                  <table style={{ width:"100%", borderCollapse:"collapse", fontSize:13 }}>
+                  <table style={{ width:"100%", borderCollapse:"collapse", fontSize:13, minWidth: isMobile ? 560 : "unset" }}>
                     <thead>
                       <tr style={{ background:"#F7F4EE", borderBottom:"1px solid var(--border)" }}>
-                        {["Applicant","Role","City","Date","Status","Actions"].map(h=>(
-                          <th key={h} style={{ padding:"12px 16px", textAlign:"left", fontSize:10, letterSpacing:"0.2em", textTransform:"uppercase", color:"var(--muted)", fontWeight:500 }}>{h}</th>
+                        {["Applicant","Role","Date","Status","Actions"].map(h=>(
+                          <th key={h} style={{ padding:"12px 16px", textAlign:"left", fontSize:10, letterSpacing:"0.2em", textTransform:"uppercase", color:"var(--muted)", fontWeight:500, whiteSpace:"nowrap" }}>{h}</th>
                         ))}
                       </tr>
                     </thead>
@@ -351,11 +353,10 @@ export default function AdminPage() {
                       {filteredApps.map((app,i)=>(
                         <tr key={app.id} style={{ borderBottom:i<filteredApps.length-1?"1px solid var(--border)":"none", background:"#fff" }}>
                           <td style={{ padding:"14px 16px" }}>
-                            <div style={{ fontWeight:500, color:"var(--ink)" }}>{app.name}</div>
+                            <div style={{ fontWeight:500, color:"var(--ink)", whiteSpace:"nowrap" }}>{app.name}</div>
                             <div style={{ fontSize:11, color:"var(--muted)", marginTop:2 }}>{app.email}</div>
                           </td>
-                          <td style={{ padding:"14px 16px", color:"var(--muted)" }}>{app.job_title}</td>
-                          <td style={{ padding:"14px 16px", color:"var(--muted)" }}>{app.city||"—"}</td>
+                          <td style={{ padding:"14px 16px", color:"var(--muted)", whiteSpace:"nowrap" }}>{app.job_title}</td>
                           <td style={{ padding:"14px 16px", color:"var(--muted)", whiteSpace:"nowrap" }}>{fmtDate(app.submitted_at)}</td>
                           <td style={{ padding:"14px 16px" }}>
                             <select value={app.status} onChange={e=>updateStatus(app, e.target.value as AppStatus)}
@@ -510,20 +511,20 @@ export default function AdminPage() {
             </div>
 
             {/* Action bar */}
-            <div style={{ padding:"20px 32px", borderTop:"1px solid rgba(244,239,228,0.08)", display:"flex", gap:10, flexWrap:"wrap" }}>
-              <button onClick={()=>{ setPanel("interview"); setED(""); }} style={{ flex:1, padding:"11px", background:"rgba(120,60,200,0.15)", color:"rgba(200,160,255,0.9)", border:"1px solid rgba(120,60,200,0.3)", fontSize:11, letterSpacing:"0.14em", textTransform:"uppercase", cursor:"pointer" }}>
+            <div style={{ padding: isMobile ? "16px" : "20px 32px", borderTop:"1px solid rgba(244,239,228,0.08)", display:"grid", gridTemplateColumns:"1fr 1fr", gap:8 }}>
+              <button onClick={()=>{ setPanel("interview"); setED(""); }} style={{ padding:"11px 8px", background:"rgba(120,60,200,0.15)", color:"rgba(200,160,255,0.9)", border:"1px solid rgba(120,60,200,0.3)", fontSize:10, letterSpacing:"0.1em", textTransform:"uppercase", cursor:"pointer" }}>
                 Schedule Interview
               </button>
-              <button onClick={()=>{ setEType("approved"); setEMsg(""); setPanel("email"); setED(""); }} style={{ flex:1, padding:"11px", background:"rgba(40,160,80,0.12)", color:"rgba(60,200,100,0.9)", border:"1px solid rgba(40,160,80,0.3)", fontSize:11, letterSpacing:"0.14em", textTransform:"uppercase", cursor:"pointer" }}>
+              <button onClick={()=>{ setEType("approved"); setEMsg(""); setPanel("email"); setED(""); }} style={{ padding:"11px 8px", background:"rgba(40,160,80,0.12)", color:"rgba(60,200,100,0.9)", border:"1px solid rgba(40,160,80,0.3)", fontSize:10, letterSpacing:"0.1em", textTransform:"uppercase", cursor:"pointer" }}>
                 Approve
               </button>
-              <button onClick={()=>{ setEType("rejected"); setEMsg(""); setPanel("email"); setED(""); }} style={{ flex:1, padding:"11px", background:"rgba(196,83,58,0.12)", color:"rgba(220,120,100,0.9)", border:"1px solid rgba(196,83,58,0.3)", fontSize:11, letterSpacing:"0.14em", textTransform:"uppercase", cursor:"pointer" }}>
+              <button onClick={()=>{ setEType("rejected"); setEMsg(""); setPanel("email"); setED(""); }} style={{ padding:"11px 8px", background:"rgba(196,83,58,0.12)", color:"rgba(220,120,100,0.9)", border:"1px solid rgba(196,83,58,0.3)", fontSize:10, letterSpacing:"0.1em", textTransform:"uppercase", cursor:"pointer" }}>
                 Reject
               </button>
-              <button onClick={()=>{ setEType("custom"); setESubject(""); setEMsg(""); setPanel("email"); setED(""); }} style={{ padding:"11px 16px", background:"rgba(255,255,255,0.05)", color:"rgba(244,239,228,0.5)", border:"1px solid rgba(244,239,228,0.1)", fontSize:11, letterSpacing:"0.14em", textTransform:"uppercase", cursor:"pointer" }}>
+              <button onClick={()=>{ setEType("custom"); setESubject(""); setEMsg(""); setPanel("email"); setED(""); }} style={{ padding:"11px 8px", background:"rgba(255,255,255,0.05)", color:"rgba(244,239,228,0.5)", border:"1px solid rgba(244,239,228,0.1)", fontSize:10, letterSpacing:"0.1em", textTransform:"uppercase", cursor:"pointer" }}>
                 Email
               </button>
-              <button onClick={()=>delApp(viewApp)} style={{ padding:"11px 16px", background:"transparent", color:"rgba(196,83,58,0.6)", border:"1px solid rgba(196,83,58,0.2)", fontSize:11, cursor:"pointer" }}>
+              <button onClick={()=>delApp(viewApp)} style={{ gridColumn:"1/-1", padding:"11px", background:"transparent", color:"rgba(196,83,58,0.6)", border:"1px solid rgba(196,83,58,0.2)", fontSize:10, cursor:"pointer" }}>
                 Delete
               </button>
             </div>
