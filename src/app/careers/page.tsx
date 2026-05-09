@@ -121,11 +121,11 @@ export default function CareersPage() {
             <p style={{fontSize:13,color:"rgba(244,239,228,0.3)",lineHeight:1.7,marginBottom:16}}>
               Don&apos;t see the right role? We&apos;re always interested in exceptional talent.
             </p>
-            <a href="mailto:hello@hdrestaurantgroup.com?subject=General Application"
+            <Link href="/contact"
               style={{fontSize:12,color:"rgba(244,239,228,0.45)",letterSpacing:"0.12em",textTransform:"uppercase",textDecoration:"none",borderBottom:"1px solid rgba(244,239,228,0.15)",paddingBottom:2,transition:"color 0.2s,border-color 0.2s"}}
               onMouseEnter={e => { const el=e.currentTarget as HTMLElement; el.style.color="var(--cream)"; el.style.borderColor="rgba(244,239,228,0.4)"; }}
               onMouseLeave={e => { const el=e.currentTarget as HTMLElement; el.style.color="rgba(244,239,228,0.45)"; el.style.borderColor="rgba(244,239,228,0.15)"; }}
-            >Send a general application →</a>
+            >Contact Us →</Link>
           </motion.div>
         </div>
       </main>
