@@ -1,26 +1,46 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --cream:   #F4EFE4;
+  --cream-2: #EDE7D9;
+  --ink:     #0F0E0D;
+  --ink-2:   #1A1917;
+  --rust:    #C4533A;
+  --rust-2:  #A8432C;
+  --rust-dim: rgba(196,83,58,0.1);
+  --muted:   rgba(15,14,13,0.45);
+  --border:  rgba(15,14,13,0.1);
+  --border-strong: rgba(15,14,13,0.2);
+  --white:   #FFFFFF;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
+*, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+html { scroll-behavior: smooth; }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--cream);
+  color: var(--ink);
+  font-family: var(--font-inter), sans-serif;
+  font-weight: 300;
+  overflow-x: hidden;
+  cursor: none;
+}
+
+a, button { cursor: none; }
+
+@keyframes marquee {
+  from { transform: translateX(0); }
+  to   { transform: translateX(-50%); }
+}
+.animate-marquee { animation: marquee 28s linear infinite; }
+
+@keyframes ticker {
+  0%,100% { transform: scaleY(1); opacity:1; }
+  50%      { transform: scaleY(0.4); opacity:0.3; }
+}
+.tick { animation: ticker 2s ease infinite; }
+
+/* Restore cursor on touch / mobile */
+@media (pointer: coarse), (max-width: 767px) {
+  body, a, button { cursor: auto !important; }
 }

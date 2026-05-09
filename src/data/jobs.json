@@ -1,0 +1,29 @@
+[
+  {
+    "id": "1",
+    "title": "Executive Chef",
+    "department": "Culinary",
+    "location": "New York, NY",
+    "type": "Full-time",
+    "description": "Lead culinary operations across multiple flagship concepts. Drive menu innovation, maintain quality standards, and mentor kitchen teams.",
+    "active": true
+  },
+  {
+    "id": "2",
+    "title": "Restaurant General Manager",
+    "department": "Operations",
+    "location": "Chicago, IL",
+    "type": "Full-time",
+    "description": "Oversee daily operations of a flagship dining concept. Full P&L responsibility, team leadership, and guest experience ownership.",
+    "active": true
+  },
+  {
+    "id": "3",
+    "title": "Brand & Marketing Manager",
+    "department": "Marketing",
+    "location": "Remote",
+    "type": "Full-time",
+    "description": "Develop and execute brand strategy across our portfolio. Social media, PR, partnerships, and campaign management.",
+    "active": true
+  }
+]
