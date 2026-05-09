@@ -38,11 +38,12 @@ export default function ApplyPage() {
   const [form, setForm] = useState({
     name: "", email: "", phone: "", address: "", city: "", linkedin: "", cover: "",
   });
-  const [file, setFile]     = useState<File | null>(null);
+  const [file, setFile]       = useState<File | null>(null);
   const [fileErr, setFileErr] = useState("");
-  const [submitting, setSubmitting] = useState(false);
-  const [done, setDone]     = useState(false);
-  const [error, setError]   = useState("");
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [submitting, setSubmitting]   = useState(false);
+  const [done, setDone]       = useState(false);
+  const [error, setError]     = useState("");
 
   useEffect(() => {
     fetch(`/api/jobs/${id}`)
@@ -54,8 +55,10 @@ export default function ApplyPage() {
       .catch(() => setNotFound(true));
   }, [id]);
 
-  const set = (k: string) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+  const set = (k: string) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     setForm(p => ({ ...p, [k]: e.target.value }));
+    if (fieldErrors[k]) setFieldErrors(p => { const n = { ...p }; delete n[k]; return n; });
+  };
 
   const handleFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     setFileErr("");
@@ -79,10 +82,29 @@ export default function ApplyPage() {
     setFile(f);
   };
 
+  const validate = () => {
+    const errs: Record<string, string> = {};
+    if (!form.name.trim())  errs.name  = "Full name is required.";
+    if (!form.email.trim()) errs.email = "Email address is required.";
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) errs.email = "Enter a valid email address.";
+    if (!form.city.trim())  errs.city  = "City is required.";
+    if (!file)              errs.cv    = "Please upload your CV or résumé.";
+    return errs;
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!job) return;
     setError("");
+
+    const errs = validate();
+    if (Object.keys(errs).length > 0) {
+      setFieldErrors(errs);
+      const firstKey = Object.keys(errs)[0];
+      document.getElementById(`field-${firstKey}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
+    setFieldErrors({});
     setSubmitting(true);
 
     const fd = new FormData();
@@ -206,21 +228,24 @@ export default function ApplyPage() {
                   Personal Information
                 </div>
                 <div style={{ display:"grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap:20 }}>
-                  <div>
+                  <div id="field-name">
                     <label style={labelStyle}>Full Name <span style={{ color:D.rust }}>*</span></label>
-                    <input required value={form.name} onChange={set("name")} style={inputStyle} onFocus={onFocus} onBlur={onBlur} />
+                    <input value={form.name} onChange={set("name")} style={{ ...inputStyle, borderColor: fieldErrors.name ? "#e05252" : undefined }} onFocus={onFocus} onBlur={onBlur} />
+                    {fieldErrors.name && <div style={{ fontSize:12, color:"#e05252", marginTop:6 }}>{fieldErrors.name}</div>}
                   </div>
-                  <div>
+                  <div id="field-email">
                     <label style={labelStyle}>Email Address <span style={{ color:D.rust }}>*</span></label>
-                    <input required type="email" value={form.email} onChange={set("email")} style={inputStyle} onFocus={onFocus} onBlur={onBlur} />
+                    <input type="email" value={form.email} onChange={set("email")} style={{ ...inputStyle, borderColor: fieldErrors.email ? "#e05252" : undefined }} onFocus={onFocus} onBlur={onBlur} />
+                    {fieldErrors.email && <div style={{ fontSize:12, color:"#e05252", marginTop:6 }}>{fieldErrors.email}</div>}
                   </div>
                   <div>
                     <label style={labelStyle}>Phone Number</label>
                     <input type="tel" value={form.phone} onChange={set("phone")} style={inputStyle} onFocus={onFocus} onBlur={onBlur} />
                   </div>
-                  <div>
+                  <div id="field-city">
                     <label style={labelStyle}>City / Location <span style={{ color:D.rust }}>*</span></label>
-                    <input required value={form.city} onChange={set("city")} style={inputStyle} onFocus={onFocus} onBlur={onBlur} />
+                    <input value={form.city} onChange={set("city")} style={{ ...inputStyle, borderColor: fieldErrors.city ? "#e05252" : undefined }} onFocus={onFocus} onBlur={onBlur} />
+                    {fieldErrors.city && <div style={{ fontSize:12, color:"#e05252", marginTop:6 }}>{fieldErrors.city}</div>}
                   </div>
                 </div>
               </div>
@@ -256,16 +281,18 @@ export default function ApplyPage() {
               </div>
 
               {/* Section: CV Upload */}
-              <div style={{ marginBottom:40 }}>
+              <div id="field-cv" style={{ marginBottom:40 }}>
                 <div style={{ fontSize:10, letterSpacing:"0.35em", textTransform:"uppercase", color:D.rust, marginBottom:24, paddingBottom:12, borderBottom:`1px solid ${D.border}` }}>
                   CV / Résumé <span style={{ color:D.rust }}>*</span>
                 </div>
                 <input
-                  ref={fileRef} type="file" accept={ALLOWED_TYPES} onChange={handleFile}
-                  style={{ display:"none" }} id="cv-upload" required
+                  ref={fileRef} type="file" accept={ALLOWED_TYPES}
+                  onChange={e => { handleFile(e); if (fieldErrors.cv) setFieldErrors(p => { const n={...p}; delete n.cv; return n; }); }}
+                  style={{ display:"none" }} id="cv-upload"
                 />
                 <label htmlFor="cv-upload" style={{
-                  display:"block", padding:"28px 20px", border:`1px dashed ${file ? D.rust : D.border}`,
+                  display:"block", padding:"28px 20px",
+                  border:`1px dashed ${fieldErrors.cv ? "#e05252" : file ? D.rust : D.border}`,
                   textAlign:"center", cursor:"pointer", transition:"border-color 0.2s",
                 }}>
                   {file ? (
@@ -281,7 +308,7 @@ export default function ApplyPage() {
                     </div>
                   )}
                 </label>
-                {fileErr && <div style={{ fontSize:12, color:"#e05252", marginTop:8 }}>{fileErr}</div>}
+                {(fileErr || fieldErrors.cv) && <div style={{ fontSize:12, color:"#e05252", marginTop:8 }}>{fileErr || fieldErrors.cv}</div>}
               </div>
 
               {error && (
