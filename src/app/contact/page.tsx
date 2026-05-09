@@ -31,15 +31,27 @@ const D = {
 export default function ContactPage() {
   const isMobile = useIsMobile();
   const [form, setForm] = useState<Record<FieldId | "message", string>>({ name:"", email:"", company:"", subject:"", message:"" });
-  const [sent, setSent] = useState(false);
+  const [sent, setSent]       = useState(false);
   const [sending, setSending] = useState(false);
+  const [error, setError]     = useState("");
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSending(true);
-    await new Promise(r => setTimeout(r, 900));
+    setError("");
+    try {
+      const res = await fetch("/api/contact", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(form),
+      });
+      const data = await res.json();
+      if (!res.ok) { setError(data.error ?? "Something went wrong."); setSending(false); return; }
+      setSent(true);
+    } catch {
+      setError("Network error. Please try again.");
+    }
     setSending(false);
-    setSent(true);
   };
 
   const inputStyle: React.CSSProperties = {
@@ -144,6 +156,12 @@ export default function ContactPage() {
                     onBlur={e  => (e.target.style.borderColor = D.border)}
                   />
                 </div>
+
+                {error && (
+                  <div style={{ fontSize:12, color:"#e05252", padding:"10px 14px", background:"rgba(224,82,82,0.08)", border:"1px solid rgba(224,82,82,0.2)" }}>
+                    {error}
+                  </div>
+                )}
 
                 <button type="submit" disabled={sending} style={{
                   marginTop:8, padding:"14px 36px",

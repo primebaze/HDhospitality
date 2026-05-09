@@ -4,6 +4,8 @@ import { randomUUID } from "crypto";
 import { supabase } from "@/lib/supabase";
 import { resend, FROM, ADMIN } from "@/lib/resend";
 import { applicationReceived, adminNewApplication } from "@/lib/emailTemplates";
+import { requireAdmin } from "@/lib/adminAuth";
+import { rateLimit, getIp } from "@/lib/rateLimit";
 
 const MAX_SIZE = 10 * 1024 * 1024;
 
@@ -33,7 +35,11 @@ function checkMagicBytes(buf: Buffer): string | null {
   return null;
 }
 
-export async function GET() {
+// Admin-only: list all applications
+export async function GET(req: NextRequest) {
+  const denied = requireAdmin(req);
+  if (denied) return denied;
+
   const { data, error } = await supabase
     .from("applications")
     .select("*")
@@ -43,7 +49,13 @@ export async function GET() {
   return NextResponse.json(data);
 }
 
+// Public: submit application
 export async function POST(req: NextRequest) {
+  // Rate limit: 3 applications per IP per hour
+  if (!rateLimit(`apply:${getIp(req)}`, 3, 60 * 60 * 1000)) {
+    return NextResponse.json({ error: "Too many submissions. Please try again later." }, { status: 429 });
+  }
+
   try {
     const formData = await req.formData();
 
@@ -64,7 +76,18 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Invalid email" }, { status: 400 });
     }
 
-    // ── File validation & upload to Supabase Storage ─────────────────────────
+    // Verify the job exists and is active
+    const { data: job } = await supabase
+      .from("jobs")
+      .select("id")
+      .eq("id", jobId)
+      .eq("active", true)
+      .single();
+    if (!job) {
+      return NextResponse.json({ error: "Job not found" }, { status: 404 });
+    }
+
+    // ── File validation & upload ──────────────────────────────────────────────
     let cvStoragePath: string | null = null;
     const file = formData.get("cv") as File | null;
 
@@ -76,12 +99,11 @@ export async function POST(req: NextRequest) {
       if (!ALLOWED_EXTENSIONS.has(ext)) {
         return NextResponse.json({ error: "File type not allowed" }, { status: 400 });
       }
-      if (!ALLOWED_MIMES.has(file.type)) {
-        return NextResponse.json({ error: "File type not allowed" }, { status: 400 });
-      }
 
       const arrayBuf = await file.arrayBuffer();
       const buf = Buffer.from(arrayBuf);
+
+      // Magic bytes — only trust content, not client-reported MIME
       const detectedMime = checkMagicBytes(buf);
       if (!detectedMime || !ALLOWED_MIMES.has(detectedMime)) {
         return NextResponse.json({ error: "File content does not match allowed types" }, { status: 400 });
@@ -99,7 +121,6 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: "File extension does not match file content" }, { status: 400 });
       }
 
-      // Sanitised random filename — never trust user-supplied name
       const safeFilename = `${Date.now()}-${randomUUID()}${ext}`;
       cvStoragePath = safeFilename;
 
@@ -112,16 +133,15 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // ── Persist application to database ──────────────────────────────────────
+    // ── Persist to database ───────────────────────────────────────────────────
     const { data: newApp, error: dbError } = await supabase
       .from("applications")
       .insert({
-        job_id:    jobId,
-        job_title: jobTitle,
+        job_id: jobId, job_title: jobTitle,
         name, email, phone, address, city, linkedin, cover,
-        cv_file:   cvStoragePath,
-        status:    "pending",
-        notes:     "",
+        cv_file: cvStoragePath,
+        status: "pending",
+        notes: "",
       })
       .select()
       .single();
