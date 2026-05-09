@@ -3,10 +3,12 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import type { Job } from "@/app/api/jobs/route";
 
-const ADMIN_PASSWORD = "hdrg2024"; // change this
+const ADMIN_PASSWORD = process.env.NEXT_PUBLIC_ADMIN_PASSWORD ?? "hdrg2024";
 
 type FormState = Omit<Job, "id">;
-const EMPTY: FormState = { title:"", department:"", location:"", type:"Full-time", description:"", active:true };
+const EMPTY_JOB: FormState = { title:"", department:"", location:"", type:"Full-time", description:"", active:true };
+
+type AppStatus = "pending" | "reviewed" | "interview" | "approved" | "rejected";
 
 type Application = {
   id: string;
@@ -20,58 +22,90 @@ type Application = {
   linkedin: string;
   cover: string;
   cvFile: string | null;
+  status: AppStatus;
+  notes: string;
+  interviewDate?: string;
+  interviewTime?: string;
+  interviewLocation?: string;
   submittedAt: string;
 };
 
-const S = {
-  label: {
-    display:"block", fontSize:10, letterSpacing:"0.25em",
-    textTransform:"uppercase" as const, color:"var(--muted)", marginBottom:6,
-  },
-  input: {
-    width:"100%", padding:"11px 14px", border:"1px solid var(--border-strong)",
-    fontSize:13, color:"var(--ink)", outline:"none", background:"transparent",
-  },
+const STATUS_COLORS: Record<AppStatus, { bg: string; color: string }> = {
+  pending:   { bg:"rgba(200,160,40,0.12)",  color:"#a07a00" },
+  reviewed:  { bg:"rgba(40,120,200,0.12)",  color:"#1a6ab5" },
+  interview: { bg:"rgba(120,60,200,0.12)",  color:"#7030c0" },
+  approved:  { bg:"rgba(40,160,80,0.12)",   color:"#1a7a40" },
+  rejected:  { bg:"rgba(196,83,58,0.12)",   color:"#b03020" },
 };
 
+const S = {
+  label: { display:"block" as const, fontSize:10, letterSpacing:"0.25em", textTransform:"uppercase" as const, color:"var(--muted)", marginBottom:6 },
+  input: { width:"100%", padding:"11px 14px", border:"1px solid var(--border-strong)", fontSize:13, color:"var(--ink)", outline:"none", background:"transparent" },
+  panelInput: { width:"100%", padding:"11px 14px", border:"1px solid rgba(244,239,228,0.15)", fontSize:13, color:"#F4EFE4", outline:"none", background:"rgba(255,255,255,0.06)", fontFamily:"var(--font-inter)" },
+};
+
+function sendEmail(payload: Record<string, string>, token: string) {
+  return fetch("/api/email", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-admin-token": token },
+    body: JSON.stringify(payload),
+  }).then(r => r.json());
+}
+
 export default function AdminPage() {
-  const [authed, setAuthed]   = useState(false);
-  const [pw, setPw]           = useState("");
-  const [pwError, setPwError] = useState(false);
-  const [tab, setTab]         = useState<"jobs" | "applications">("jobs");
+  const [authed, setAuthed]     = useState(false);
+  const [pw, setPw]             = useState("");
+  const [pwError, setPwError]   = useState(false);
+  const [tab, setTab]           = useState<"jobs" | "applications">("jobs");
 
-  // ── Jobs state ────────────────────────────────────────────────────────────
-  const [jobs, setJobs]       = useState<Job[]>([]);
-  const [loadingJobs, setLoadingJobs] = useState(false);
-  const [editing, setEditing] = useState<Job | null>(null);
+  // ── Jobs ──────────────────────────────────────────────────────────────────
+  const [jobs, setJobs]         = useState<Job[]>([]);
+  const [loadingJobs, setLJ]    = useState(false);
+  const [editing, setEditing]   = useState<Job | null>(null);
   const [creating, setCreating] = useState(false);
-  const [form, setForm]       = useState<FormState>(EMPTY);
-  const [saving, setSaving]   = useState(false);
+  const [form, setForm]         = useState<FormState>(EMPTY_JOB);
+  const [saving, setSaving]     = useState(false);
 
-  // ── Applications state ────────────────────────────────────────────────────
-  const [apps, setApps]       = useState<Application[]>([]);
-  const [loadingApps, setLoadingApps] = useState(false);
-  const [viewApp, setViewApp] = useState<Application | null>(null);
+  // ── Applications ──────────────────────────────────────────────────────────
+  const [apps, setApps]         = useState<Application[]>([]);
+  const [loadingApps, setLA]    = useState(false);
+  const [viewApp, setViewApp]   = useState<Application | null>(null);
+  const [panel, setPanel]       = useState<"detail"|"interview"|"email"|null>(null);
+  const [emailSending, setES]   = useState(false);
+  const [emailDone, setED]      = useState("");
 
+  // interview form
+  const [iDate, setIDate]       = useState("");
+  const [iTime, setITime]       = useState("");
+  const [iLoc,  setILoc]        = useState("");
+  const [iNotes,setINotes]      = useState("");
+
+  // email composer
+  const [eType,   setEType]     = useState<"approved"|"rejected"|"custom">("custom");
+  const [eSubject,setESubject]  = useState("");
+  const [eMsg,    setEMsg]      = useState("");
+
+  // ── Status filter ─────────────────────────────────────────────────────────
+  const [statusFilter, setStatusFilter] = useState<AppStatus|"all">("all");
+
+  const token = pw || "hdrg2024"; // after auth pw is still in state
+
+  // ── Load ──────────────────────────────────────────────────────────────────
   const loadJobs = async () => {
-    setLoadingJobs(true);
+    setLJ(true);
     const res = await fetch("/api/jobs");
     setJobs(await res.json());
-    setLoadingJobs(false);
+    setLJ(false);
   };
-
   const loadApps = async () => {
-    setLoadingApps(true);
+    setLA(true);
     const res = await fetch("/api/applications");
-    setApps(await res.json());
-    setLoadingApps(false);
+    const data = await res.json();
+    setApps(data);
+    setLA(false);
   };
 
-  useEffect(() => {
-    if (!authed) return;
-    loadJobs();
-    loadApps();
-  }, [authed]);
+  useEffect(() => { if (!authed) return; loadJobs(); loadApps(); }, [authed]);
 
   const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
@@ -79,48 +113,89 @@ export default function AdminPage() {
     else setPwError(true);
   };
 
-  // ── Jobs actions ──────────────────────────────────────────────────────────
-  const openCreate = () => { setForm(EMPTY); setEditing(null); setCreating(true); };
-  const openEdit   = (job: Job) => {
-    setForm({ title:job.title, department:job.department, location:job.location, type:job.type, description:job.description, active:job.active });
-    setEditing(job); setCreating(false);
-  };
-  const closePanel = () => { setCreating(false); setEditing(null); };
+  // ── Job CRUD ──────────────────────────────────────────────────────────────
+  const openCreate = () => { setForm(EMPTY_JOB); setEditing(null); setCreating(true); };
+  const openEdit   = (j: Job) => { setForm({ title:j.title, department:j.department, location:j.location, type:j.type, description:j.description, active:j.active }); setEditing(j); setCreating(false); };
+  const closeJobPanel = () => { setCreating(false); setEditing(null); };
 
-  const save = async (e: React.FormEvent) => {
+  const saveJob = async (e: React.FormEvent) => {
     e.preventDefault(); setSaving(true);
-    if (editing) {
-      await fetch(`/api/jobs/${editing.id}`, { method:"PUT", headers:{"Content-Type":"application/json"}, body:JSON.stringify(form) });
-    } else {
-      await fetch("/api/jobs", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(form) });
-    }
-    await loadJobs(); setSaving(false); closePanel();
+    if (editing) await fetch(`/api/jobs/${editing.id}`, { method:"PUT", headers:{"Content-Type":"application/json"}, body:JSON.stringify(form) });
+    else         await fetch("/api/jobs",                { method:"POST",headers:{"Content-Type":"application/json"}, body:JSON.stringify(form) });
+    await loadJobs(); setSaving(false); closeJobPanel();
   };
-
-  const toggleActive = async (job: Job) => {
-    await fetch(`/api/jobs/${job.id}`, { method:"PUT", headers:{"Content-Type":"application/json"}, body:JSON.stringify({ ...job, active:!job.active }) });
+  const toggleActive = async (j: Job) => {
+    await fetch(`/api/jobs/${j.id}`, { method:"PUT", headers:{"Content-Type":"application/json"}, body:JSON.stringify({...j,active:!j.active}) });
     await loadJobs();
   };
-
-  const delJob = async (job: Job) => {
-    if (!confirm(`Delete "${job.title}"?`)) return;
-    await fetch(`/api/jobs/${job.id}`, { method:"DELETE" });
+  const delJob = async (j: Job) => {
+    if (!confirm(`Delete "${j.title}"?`)) return;
+    await fetch(`/api/jobs/${j.id}`, { method:"DELETE" });
     await loadJobs();
   };
 
   // ── Application actions ───────────────────────────────────────────────────
+  const updateStatus = async (app: Application, status: AppStatus) => {
+    await fetch(`/api/applications/${app.id}`, { method:"PATCH", headers:{"Content-Type":"application/json"}, body:JSON.stringify({ status }) });
+    await loadApps();
+    if (viewApp?.id === app.id) setViewApp({ ...viewApp, status });
+  };
+
+  const saveNotes = async (app: Application, notes: string) => {
+    await fetch(`/api/applications/${app.id}`, { method:"PATCH", headers:{"Content-Type":"application/json"}, body:JSON.stringify({ notes }) });
+  };
+
   const delApp = async (app: Application) => {
     if (!confirm(`Delete application from "${app.name}"?`)) return;
     await fetch(`/api/applications/${app.id}`, { method:"DELETE" });
-    setViewApp(null);
+    setViewApp(null); setPanel(null);
     await loadApps();
   };
 
-  const cvUrl = (filename: string) =>
-    `/api/uploads/${encodeURIComponent(filename)}?token=${ADMIN_PASSWORD}`;
+  // ── Send interview invite ─────────────────────────────────────────────────
+  const sendInterview = async () => {
+    if (!viewApp) return;
+    setES(true); setED("");
+    // Save dates to record
+    await fetch(`/api/applications/${viewApp.id}`, {
+      method:"PATCH", headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({ status:"interview", interviewDate:iDate, interviewTime:iTime, interviewLocation:iLoc }),
+    });
+    const res = await sendEmail({
+      type:"interview", to:viewApp.email, name:viewApp.name, jobTitle:viewApp.jobTitle,
+      date:iDate, time:iTime, location:iLoc, notes:iNotes,
+    }, pw);
+    setES(false);
+    setED(res.success ? "Interview invite sent!" : `Error: ${res.error}`);
+    await loadApps();
+    setViewApp({ ...viewApp, status:"interview", interviewDate:iDate, interviewTime:iTime, interviewLocation:iLoc });
+  };
 
-  const fmtDate = (iso: string) =>
-    new Date(iso).toLocaleDateString("en-GB", { day:"numeric", month:"short", year:"numeric" });
+  // ── Send email ────────────────────────────────────────────────────────────
+  const sendComposed = async () => {
+    if (!viewApp) return;
+    setES(true); setED("");
+    const payload: Record<string,string> = { type:eType, to:viewApp.email, name:viewApp.name, jobTitle:viewApp.jobTitle, message:eMsg };
+    if (eType === "custom") payload.subject = eSubject;
+    if (eType === "approved" || eType === "rejected") {
+      await updateStatus(viewApp, eType);
+    }
+    const res = await sendEmail(payload, pw);
+    setES(false);
+    setED(res.success ? "Email sent!" : `Error: ${res.error}`);
+  };
+
+  const cvUrl = (filename: string) => `/api/uploads/${encodeURIComponent(filename)}?token=${pw}`;
+  const fmtDate = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day:"numeric", month:"short", year:"numeric" });
+
+  const filteredApps = statusFilter === "all" ? apps : apps.filter(a => a.status === statusFilter);
+
+  // ── Render helpers ────────────────────────────────────────────────────────
+  const StatusBadge = ({ s }: { s: AppStatus }) => (
+    <span style={{ padding:"3px 10px", borderRadius:100, fontSize:11, fontWeight:500, ...STATUS_COLORS[s] }}>
+      {s.charAt(0).toUpperCase() + s.slice(1)}
+    </span>
+  );
 
   // ── Password gate ─────────────────────────────────────────────────────────
   if (!authed) return (
@@ -128,19 +203,17 @@ export default function AdminPage() {
       <form onSubmit={handleLogin} style={{ display:"flex", flexDirection:"column", gap:16, width:"100%", maxWidth:360 }}>
         <span style={{ fontFamily:"var(--font-cormorant)", fontSize:22, fontWeight:300, color:"var(--cream)", marginBottom:8 }}>Admin Access</span>
         <input type="password" placeholder="Password" value={pw} onChange={e => setPw(e.target.value)} autoFocus
-          style={{ padding:"13px 16px", background:"transparent", border:`1px solid ${pwError ? "var(--rust)" : "rgba(244,239,228,0.2)"}`, color:"var(--cream)", fontSize:14, outline:"none" }} />
+          style={{ padding:"13px 16px", background:"transparent", border:`1px solid ${pwError?"var(--rust)":"rgba(244,239,228,0.2)"}`, color:"var(--cream)", fontSize:14, outline:"none" }} />
         {pwError && <span style={{ fontSize:12, color:"var(--rust)" }}>Incorrect password</span>}
-        <button type="submit" style={{ padding:"13px", background:"var(--rust)", color:"var(--cream)", border:"none", fontSize:11, letterSpacing:"0.18em", textTransform:"uppercase", cursor:"pointer" }}>
-          Enter
-        </button>
+        <button type="submit" style={{ padding:"13px", background:"var(--rust)", color:"var(--cream)", border:"none", fontSize:11, letterSpacing:"0.18em", textTransform:"uppercase", cursor:"pointer" }}>Enter</button>
         <Link href="/" style={{ fontSize:11, color:"rgba(244,239,228,0.3)", textDecoration:"none", textAlign:"center", letterSpacing:"0.1em" }}>← Back to site</Link>
       </form>
     </div>
   );
 
-  // ── Admin UI ──────────────────────────────────────────────────────────────
+  // ── Admin shell ───────────────────────────────────────────────────────────
   return (
-    <div style={{ minHeight:"100svh", background:"#F7F4EE", fontFamily:"var(--font-inter), sans-serif" }}>
+    <div style={{ minHeight:"100svh", background:"#F7F4EE", fontFamily:"var(--font-inter),sans-serif" }}>
 
       {/* Top bar */}
       <div style={{ background:"var(--ink)", padding:"16px 32px", display:"flex", alignItems:"center", justifyContent:"space-between" }}>
@@ -157,21 +230,20 @@ export default function AdminPage() {
       <div style={{ background:"var(--ink)", borderTop:"1px solid rgba(244,239,228,0.08)", display:"flex", padding:"0 32px" }}>
         {(["jobs","applications"] as const).map(t => (
           <button key={t} onClick={() => setTab(t)} style={{
-            padding:"14px 0", marginRight:32,
-            background:"none", border:"none", cursor:"pointer",
+            padding:"14px 0", marginRight:32, background:"none", border:"none", cursor:"pointer",
             fontSize:11, letterSpacing:"0.2em", textTransform:"uppercase",
-            color: tab === t ? "var(--cream)" : "rgba(244,239,228,0.3)",
-            borderBottom: tab === t ? "1px solid var(--rust)" : "1px solid transparent",
+            color: tab===t ? "var(--cream)" : "rgba(244,239,228,0.3)",
+            borderBottom: tab===t ? "1px solid var(--rust)" : "1px solid transparent",
             transition:"color 0.2s",
           }}>
-            {t === "jobs" ? `Job Openings (${jobs.length})` : `Applications (${apps.length})`}
+            {t==="jobs" ? `Job Openings (${jobs.length})` : `Applications (${apps.length})`}
           </button>
         ))}
       </div>
 
-      <div style={{ maxWidth:1100, margin:"0 auto", padding:"48px 32px" }}>
+      <div style={{ maxWidth:1200, margin:"0 auto", padding:"48px 32px" }}>
 
-        {/* ── JOBS TAB ── */}
+        {/* ══ JOBS TAB ══════════════════════════════════════════════════════ */}
         {tab === "jobs" && (
           <>
             <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:32 }}>
@@ -180,44 +252,38 @@ export default function AdminPage() {
                 <p style={{ fontSize:13, color:"var(--muted)" }}>{jobs.length} total · {jobs.filter(j=>j.active).length} active</p>
               </div>
               <button onClick={openCreate} style={{ padding:"11px 24px", background:"var(--ink)", color:"var(--cream)", border:"none", fontSize:11, letterSpacing:"0.16em", textTransform:"uppercase", cursor:"pointer", transition:"background 0.2s" }}
-                onMouseEnter={e => (e.currentTarget as HTMLElement).style.background="var(--rust)"}
-                onMouseLeave={e => (e.currentTarget as HTMLElement).style.background="var(--ink)"}
+                onMouseEnter={e=>(e.currentTarget as HTMLElement).style.background="var(--rust)"}
+                onMouseLeave={e=>(e.currentTarget as HTMLElement).style.background="var(--ink)"}
               >+ Add Opening</button>
             </div>
 
             {loadingJobs ? <p style={{ color:"var(--muted)", fontSize:14 }}>Loading…</p> : (
               <div style={{ background:"#fff", border:"1px solid var(--border)", overflow:"hidden" }}>
-                {jobs.length === 0 ? (
-                  <p style={{ padding:32, fontSize:14, color:"var(--muted)", textAlign:"center" }}>No openings yet.</p>
-                ) : (
+                {jobs.length===0 ? <p style={{ padding:32, fontSize:14, color:"var(--muted)", textAlign:"center" }}>No openings yet.</p> : (
                   <table style={{ width:"100%", borderCollapse:"collapse", fontSize:13 }}>
                     <thead>
                       <tr style={{ background:"#F7F4EE", borderBottom:"1px solid var(--border)" }}>
-                        {["Title","Department","Location","Type","Status","Actions"].map(h => (
+                        {["Title","Department","Location","Type","Status","Actions"].map(h=>(
                           <th key={h} style={{ padding:"12px 16px", textAlign:"left", fontSize:10, letterSpacing:"0.2em", textTransform:"uppercase", color:"var(--muted)", fontWeight:500 }}>{h}</th>
                         ))}
                       </tr>
                     </thead>
                     <tbody>
-                      {jobs.map((job, i) => (
-                        <tr key={job.id} style={{ borderBottom: i < jobs.length-1 ? "1px solid var(--border)" : "none", background:"#fff" }}>
+                      {jobs.map((job,i)=>(
+                        <tr key={job.id} style={{ borderBottom:i<jobs.length-1?"1px solid var(--border)":"none", background:"#fff" }}>
                           <td style={{ padding:"14px 16px", fontWeight:500, color:"var(--ink)" }}>{job.title}</td>
                           <td style={{ padding:"14px 16px", color:"var(--muted)" }}>{job.department}</td>
                           <td style={{ padding:"14px 16px", color:"var(--muted)" }}>{job.location}</td>
                           <td style={{ padding:"14px 16px", color:"var(--muted)" }}>{job.type}</td>
                           <td style={{ padding:"14px 16px" }}>
-                            <button onClick={() => toggleActive(job)} style={{
-                              padding:"4px 12px", border:"none", borderRadius:100, fontSize:11, cursor:"pointer",
-                              background: job.active ? "rgba(196,83,58,0.1)" : "rgba(15,14,13,0.07)",
-                              color: job.active ? "var(--rust)" : "var(--muted)", fontWeight:500,
-                            }}>
-                              {job.active ? "Active" : "Hidden"}
+                            <button onClick={()=>toggleActive(job)} style={{ padding:"4px 12px", border:"none", borderRadius:100, fontSize:11, cursor:"pointer", background:job.active?"rgba(196,83,58,0.1)":"rgba(15,14,13,0.07)", color:job.active?"var(--rust)":"var(--muted)", fontWeight:500 }}>
+                              {job.active?"Active":"Hidden"}
                             </button>
                           </td>
                           <td style={{ padding:"14px 16px" }}>
                             <div style={{ display:"flex", gap:12 }}>
-                              <button onClick={() => openEdit(job)} style={{ fontSize:12, color:"var(--ink)", background:"none", border:"none", cursor:"pointer", textDecoration:"underline" }}>Edit</button>
-                              <button onClick={() => delJob(job)} style={{ fontSize:12, color:"var(--rust)", background:"none", border:"none", cursor:"pointer", textDecoration:"underline" }}>Delete</button>
+                              <button onClick={()=>openEdit(job)} style={{ fontSize:12, color:"var(--ink)", background:"none", border:"none", cursor:"pointer", textDecoration:"underline" }}>Edit</button>
+                              <button onClick={()=>delJob(job)} style={{ fontSize:12, color:"var(--rust)", background:"none", border:"none", cursor:"pointer", textDecoration:"underline" }}>Delete</button>
                             </div>
                           </td>
                         </tr>
@@ -230,54 +296,64 @@ export default function AdminPage() {
           </>
         )}
 
-        {/* ── APPLICATIONS TAB ── */}
+        {/* ══ APPLICATIONS TAB ══════════════════════════════════════════════ */}
         {tab === "applications" && (
           <>
-            <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:32 }}>
+            <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:24 }}>
               <div>
                 <h1 style={{ fontSize:22, fontWeight:500, color:"var(--ink)", marginBottom:4 }}>Applications</h1>
-                <p style={{ fontSize:13, color:"var(--muted)" }}>{apps.length} received</p>
+                <p style={{ fontSize:13, color:"var(--muted)" }}>{apps.length} total · {apps.filter(a=>a.status==="pending").length} pending</p>
               </div>
-              <button onClick={loadApps} style={{ padding:"11px 24px", background:"transparent", color:"var(--ink)", border:"1px solid var(--border-strong)", fontSize:11, letterSpacing:"0.16em", textTransform:"uppercase", cursor:"pointer" }}>
-                Refresh
-              </button>
+              <button onClick={loadApps} style={{ padding:"9px 20px", background:"transparent", color:"var(--ink)", border:"1px solid var(--border-strong)", fontSize:11, letterSpacing:"0.16em", textTransform:"uppercase", cursor:"pointer" }}>Refresh</button>
+            </div>
+
+            {/* Status filter pills */}
+            <div style={{ display:"flex", gap:8, marginBottom:24, flexWrap:"wrap" }}>
+              {(["all","pending","reviewed","interview","approved","rejected"] as const).map(s=>(
+                <button key={s} onClick={()=>setStatusFilter(s)} style={{
+                  padding:"5px 14px", borderRadius:100, border:"1px solid", fontSize:11, cursor:"pointer", letterSpacing:"0.06em",
+                  background: statusFilter===s ? "var(--ink)" : "transparent",
+                  color:      statusFilter===s ? "var(--cream)" : "var(--muted)",
+                  borderColor:statusFilter===s ? "var(--ink)"   : "var(--border-strong)",
+                }}>
+                  {s==="all" ? `All (${apps.length})` : `${s.charAt(0).toUpperCase()+s.slice(1)} (${apps.filter(a=>a.status===s).length})`}
+                </button>
+              ))}
             </div>
 
             {loadingApps ? <p style={{ color:"var(--muted)", fontSize:14 }}>Loading…</p> : (
               <div style={{ background:"#fff", border:"1px solid var(--border)", overflow:"hidden" }}>
-                {apps.length === 0 ? (
-                  <p style={{ padding:32, fontSize:14, color:"var(--muted)", textAlign:"center" }}>No applications yet.</p>
-                ) : (
+                {filteredApps.length===0 ? <p style={{ padding:32, fontSize:14, color:"var(--muted)", textAlign:"center" }}>No applications.</p> : (
                   <table style={{ width:"100%", borderCollapse:"collapse", fontSize:13 }}>
                     <thead>
                       <tr style={{ background:"#F7F4EE", borderBottom:"1px solid var(--border)" }}>
-                        {["Applicant","Role","Location","Date","CV","Actions"].map(h => (
+                        {["Applicant","Role","City","Date","Status","Actions"].map(h=>(
                           <th key={h} style={{ padding:"12px 16px", textAlign:"left", fontSize:10, letterSpacing:"0.2em", textTransform:"uppercase", color:"var(--muted)", fontWeight:500 }}>{h}</th>
                         ))}
                       </tr>
                     </thead>
                     <tbody>
-                      {[...apps].reverse().map((app, i) => (
-                        <tr key={app.id} style={{ borderBottom: i < apps.length-1 ? "1px solid var(--border)" : "none", background:"#fff" }}>
+                      {[...filteredApps].reverse().map((app,i)=>(
+                        <tr key={app.id} style={{ borderBottom:i<filteredApps.length-1?"1px solid var(--border)":"none", background:"#fff" }}>
                           <td style={{ padding:"14px 16px" }}>
                             <div style={{ fontWeight:500, color:"var(--ink)" }}>{app.name}</div>
                             <div style={{ fontSize:11, color:"var(--muted)", marginTop:2 }}>{app.email}</div>
                           </td>
                           <td style={{ padding:"14px 16px", color:"var(--muted)" }}>{app.jobTitle}</td>
-                          <td style={{ padding:"14px 16px", color:"var(--muted)" }}>{app.city || "—"}</td>
+                          <td style={{ padding:"14px 16px", color:"var(--muted)" }}>{app.city||"—"}</td>
                           <td style={{ padding:"14px 16px", color:"var(--muted)", whiteSpace:"nowrap" }}>{fmtDate(app.submittedAt)}</td>
                           <td style={{ padding:"14px 16px" }}>
-                            {app.cvFile ? (
-                              <a href={cvUrl(app.cvFile)} target="_blank" rel="noreferrer"
-                                style={{ fontSize:11, color:"var(--rust)", textDecoration:"none", letterSpacing:"0.1em", textTransform:"uppercase", borderBottom:"1px solid rgba(196,83,58,0.3)", paddingBottom:1 }}>
-                                Download ↓
-                              </a>
-                            ) : <span style={{ fontSize:11, color:"var(--muted)" }}>None</span>}
+                            <select value={app.status} onChange={e=>updateStatus(app, e.target.value as AppStatus)}
+                              style={{ padding:"4px 8px", border:"1px solid var(--border)", fontSize:11, background:"transparent", color:"var(--ink)", cursor:"pointer", outline:"none" }}>
+                              {(["pending","reviewed","interview","approved","rejected"] as AppStatus[]).map(s=>(
+                                <option key={s} value={s}>{s.charAt(0).toUpperCase()+s.slice(1)}</option>
+                              ))}
+                            </select>
                           </td>
                           <td style={{ padding:"14px 16px" }}>
-                            <div style={{ display:"flex", gap:12 }}>
-                              <button onClick={() => setViewApp(app)} style={{ fontSize:12, color:"var(--ink)", background:"none", border:"none", cursor:"pointer", textDecoration:"underline" }}>View</button>
-                              <button onClick={() => delApp(app)} style={{ fontSize:12, color:"var(--rust)", background:"none", border:"none", cursor:"pointer", textDecoration:"underline" }}>Delete</button>
+                            <div style={{ display:"flex", gap:10 }}>
+                              <button onClick={()=>{ setViewApp(app); setPanel("detail"); setED(""); }} style={{ fontSize:12, color:"var(--ink)", background:"none", border:"none", cursor:"pointer", textDecoration:"underline" }}>View</button>
+                              <button onClick={()=>delApp(app)} style={{ fontSize:12, color:"var(--rust)", background:"none", border:"none", cursor:"pointer", textDecoration:"underline" }}>Delete</button>
                             </div>
                           </td>
                         </tr>
@@ -291,132 +367,246 @@ export default function AdminPage() {
         )}
       </div>
 
-      {/* ── Job slide-over ─────────────────────────────────────────────────── */}
-      {(creating || editing) && (
+      {/* ══ JOB SLIDE-OVER ═══════════════════════════════════════════════════ */}
+      {(creating||editing) && (
         <div style={{ position:"fixed", inset:0, zIndex:200, display:"flex" }}>
-          <div onClick={closePanel} style={{ flex:1, background:"rgba(0,0,0,0.4)" }} />
+          <div onClick={closeJobPanel} style={{ flex:1, background:"rgba(0,0,0,0.4)" }} />
           <div style={{ width:"min(480px,100vw)", background:"#fff", padding:"40px 32px", overflowY:"auto", display:"flex", flexDirection:"column", gap:24 }}>
             <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:8 }}>
-              <h2 style={{ fontSize:18, fontWeight:500, color:"var(--ink)" }}>{editing ? "Edit Opening" : "New Opening"}</h2>
-              <button onClick={closePanel} style={{ background:"none", border:"none", fontSize:20, cursor:"pointer", color:"var(--muted)" }}>×</button>
+              <h2 style={{ fontSize:18, fontWeight:500, color:"var(--ink)" }}>{editing?"Edit Opening":"New Opening"}</h2>
+              <button onClick={closeJobPanel} style={{ background:"none", border:"none", fontSize:20, cursor:"pointer", color:"var(--muted)" }}>×</button>
             </div>
-            <form onSubmit={save} style={{ display:"flex", flexDirection:"column", gap:18 }}>
-              {(["title","department","location"] as const).map(field => (
-                <div key={field}>
-                  <label style={S.label}>{field}</label>
-                  <input required value={form[field]} onChange={e => setForm(p => ({...p,[field]:e.target.value}))}
-                    style={S.input}
-                    onFocus={e => (e.target.style.borderColor="var(--rust)")}
-                    onBlur={e => (e.target.style.borderColor="var(--border-strong)")}
-                  />
+            <form onSubmit={saveJob} style={{ display:"flex", flexDirection:"column", gap:18 }}>
+              {(["title","department","location"] as const).map(f=>(
+                <div key={f}>
+                  <label style={S.label}>{f}</label>
+                  <input required value={form[f]} onChange={e=>setForm(p=>({...p,[f]:e.target.value}))} style={S.input}
+                    onFocus={e=>(e.target.style.borderColor="var(--rust)")}
+                    onBlur={e=>(e.target.style.borderColor="var(--border-strong)")} />
                 </div>
               ))}
               <div>
                 <label style={S.label}>Type</label>
-                <select value={form.type} onChange={e => setForm(p => ({...p,type:e.target.value}))}
-                  style={{ ...S.input, fontFamily:"var(--font-inter)" }}>
-                  {["Full-time","Part-time","Contract","Internship"].map(t => <option key={t}>{t}</option>)}
+                <select value={form.type} onChange={e=>setForm(p=>({...p,type:e.target.value}))} style={{ ...S.input, fontFamily:"var(--font-inter)" }}>
+                  {["Full-time","Part-time","Contract","Internship"].map(t=><option key={t}>{t}</option>)}
                 </select>
               </div>
               <div>
                 <label style={S.label}>Description</label>
-                <textarea required rows={5} value={form.description} onChange={e => setForm(p => ({...p,description:e.target.value}))}
+                <textarea required rows={5} value={form.description} onChange={e=>setForm(p=>({...p,description:e.target.value}))}
                   style={{ ...S.input, resize:"vertical", fontFamily:"var(--font-inter)" }}
-                  onFocus={e => (e.target.style.borderColor="var(--rust)")}
-                  onBlur={e => (e.target.style.borderColor="var(--border-strong)")}
-                />
+                  onFocus={e=>(e.target.style.borderColor="var(--rust)")}
+                  onBlur={e=>(e.target.style.borderColor="var(--border-strong)")} />
               </div>
               <label style={{ display:"flex", alignItems:"center", gap:10, fontSize:13, color:"var(--ink)", cursor:"pointer" }}>
-                <input type="checkbox" checked={form.active} onChange={e => setForm(p => ({...p,active:e.target.checked}))} />
+                <input type="checkbox" checked={form.active} onChange={e=>setForm(p=>({...p,active:e.target.checked}))} />
                 Visible on careers page
               </label>
               <div style={{ display:"flex", gap:12, paddingTop:8 }}>
                 <button type="submit" disabled={saving} style={{ flex:1, padding:"13px", background:"var(--ink)", color:"var(--cream)", border:"none", fontSize:11, letterSpacing:"0.16em", textTransform:"uppercase", cursor:"pointer", opacity:saving?0.7:1 }}>
-                  {saving ? "Saving…" : editing ? "Save Changes" : "Create Opening"}
+                  {saving?"Saving…":editing?"Save Changes":"Create Opening"}
                 </button>
-                <button type="button" onClick={closePanel} style={{ padding:"13px 20px", background:"transparent", color:"var(--muted)", border:"1px solid var(--border-strong)", fontSize:11, cursor:"pointer" }}>Cancel</button>
+                <button type="button" onClick={closeJobPanel} style={{ padding:"13px 20px", background:"transparent", color:"var(--muted)", border:"1px solid var(--border-strong)", fontSize:11, cursor:"pointer" }}>Cancel</button>
               </div>
             </form>
           </div>
         </div>
       )}
 
-      {/* ── Application detail slide-over ──────────────────────────────────── */}
-      {viewApp && (
+      {/* ══ APPLICATION DETAIL PANEL ══════════════════════════════════════════ */}
+      {viewApp && panel === "detail" && (
         <div style={{ position:"fixed", inset:0, zIndex:200, display:"flex" }}>
-          <div onClick={() => setViewApp(null)} style={{ flex:1, background:"rgba(0,0,0,0.4)" }} />
-          <div style={{ width:"min(560px,100vw)", background:"#fff", padding:"40px 32px", overflowY:"auto" }}>
-            <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:28 }}>
-              <h2 style={{ fontSize:18, fontWeight:500, color:"var(--ink)" }}>Application Detail</h2>
-              <button onClick={() => setViewApp(null)} style={{ background:"none", border:"none", fontSize:20, cursor:"pointer", color:"var(--muted)" }}>×</button>
+          <div onClick={()=>{ setViewApp(null); setPanel(null); }} style={{ flex:1, background:"rgba(0,0,0,0.5)" }} />
+          <div style={{ width:"min(640px,100vw)", background:"#1A1917", padding:"0", overflowY:"auto", display:"flex", flexDirection:"column" }}>
+
+            {/* Panel header */}
+            <div style={{ padding:"28px 32px", borderBottom:"1px solid rgba(244,239,228,0.08)", display:"flex", alignItems:"center", justifyContent:"space-between" }}>
+              <div>
+                <div style={{ fontSize:12, color:"rgba(244,239,228,0.4)", letterSpacing:"0.2em", textTransform:"uppercase", marginBottom:6 }}>Application</div>
+                <div style={{ fontFamily:"var(--font-cormorant)", fontSize:22, fontWeight:300, color:"#F4EFE4" }}>{viewApp.name}</div>
+              </div>
+              <button onClick={()=>{ setViewApp(null); setPanel(null); }} style={{ background:"none", border:"none", fontSize:22, cursor:"pointer", color:"rgba(244,239,228,0.4)" }}>×</button>
             </div>
 
-            <div style={{ display:"flex", flexDirection:"column", gap:20 }}>
-              {/* Role */}
-              <div style={{ padding:"14px 16px", background:"rgba(196,83,58,0.06)", borderLeft:"2px solid var(--rust)" }}>
-                <div style={{ fontSize:10, letterSpacing:"0.25em", textTransform:"uppercase", color:"var(--rust)", marginBottom:4 }}>Applied for</div>
-                <div style={{ fontSize:15, fontWeight:500, color:"var(--ink)" }}>{viewApp.jobTitle}</div>
-                <div style={{ fontSize:11, color:"var(--muted)", marginTop:2 }}>{fmtDate(viewApp.submittedAt)}</div>
-              </div>
+            {/* Status bar */}
+            <div style={{ padding:"16px 32px", background:"rgba(0,0,0,0.2)", display:"flex", alignItems:"center", gap:16, flexWrap:"wrap" }}>
+              <StatusBadge s={viewApp.status as AppStatus} />
+              <div style={{ fontSize:11, color:"rgba(244,239,228,0.35)", marginLeft:"auto" }}>{fmtDate(viewApp.submittedAt)}</div>
+            </div>
 
-              {/* Personal info grid */}
+            {/* Content */}
+            <div style={{ padding:"28px 32px", display:"flex", flexDirection:"column", gap:24, flex:1 }}>
+
+              {/* Info grid */}
               <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:16 }}>
-                {[
-                  ["Full Name",  viewApp.name],
-                  ["Email",      viewApp.email],
-                  ["Phone",      viewApp.phone || "—"],
-                  ["City",       viewApp.city  || "—"],
-                ].map(([label, value]) => (
-                  <div key={label}>
-                    <div style={{ fontSize:10, letterSpacing:"0.25em", textTransform:"uppercase", color:"var(--muted)", marginBottom:4 }}>{label}</div>
-                    <div style={{ fontSize:13, color:"var(--ink)" }}>{value}</div>
+                {[["Role",viewApp.jobTitle],["Email",viewApp.email],["Phone",viewApp.phone||"—"],["City",viewApp.city||"—"]].map(([k,v])=>(
+                  <div key={k}>
+                    <div style={{ fontSize:10, letterSpacing:"0.25em", textTransform:"uppercase", color:"rgba(244,239,228,0.3)", marginBottom:4 }}>{k}</div>
+                    <div style={{ fontSize:13, color:"#F4EFE4" }}>{v}</div>
                   </div>
                 ))}
               </div>
 
               {viewApp.address && (
                 <div>
-                  <div style={{ fontSize:10, letterSpacing:"0.25em", textTransform:"uppercase", color:"var(--muted)", marginBottom:4 }}>Address</div>
-                  <div style={{ fontSize:13, color:"var(--ink)" }}>{viewApp.address}</div>
+                  <div style={{ fontSize:10, letterSpacing:"0.25em", textTransform:"uppercase", color:"rgba(244,239,228,0.3)", marginBottom:4 }}>Address</div>
+                  <div style={{ fontSize:13, color:"#F4EFE4" }}>{viewApp.address}</div>
                 </div>
               )}
 
               {viewApp.linkedin && (
                 <div>
-                  <div style={{ fontSize:10, letterSpacing:"0.25em", textTransform:"uppercase", color:"var(--muted)", marginBottom:4 }}>LinkedIn</div>
-                  <a href={viewApp.linkedin} target="_blank" rel="noreferrer"
-                    style={{ fontSize:13, color:"var(--rust)", textDecoration:"none" }}>{viewApp.linkedin}</a>
+                  <div style={{ fontSize:10, letterSpacing:"0.25em", textTransform:"uppercase", color:"rgba(244,239,228,0.3)", marginBottom:4 }}>LinkedIn</div>
+                  <a href={viewApp.linkedin} target="_blank" rel="noreferrer" style={{ fontSize:13, color:"var(--rust)", textDecoration:"none" }}>{viewApp.linkedin}</a>
+                </div>
+              )}
+
+              {viewApp.interviewDate && (
+                <div style={{ padding:"14px 16px", background:"rgba(120,60,200,0.1)", borderLeft:"2px solid rgba(120,60,200,0.6)" }}>
+                  <div style={{ fontSize:10, letterSpacing:"0.25em", textTransform:"uppercase", color:"rgba(120,60,200,0.8)", marginBottom:8 }}>Interview Scheduled</div>
+                  <div style={{ fontSize:13, color:"#F4EFE4" }}>{viewApp.interviewDate} at {viewApp.interviewTime}</div>
+                  {viewApp.interviewLocation && <div style={{ fontSize:12, color:"rgba(244,239,228,0.45)", marginTop:4 }}>{viewApp.interviewLocation}</div>}
                 </div>
               )}
 
               {viewApp.cover && (
                 <div>
-                  <div style={{ fontSize:10, letterSpacing:"0.25em", textTransform:"uppercase", color:"var(--muted)", marginBottom:8 }}>Cover Letter</div>
-                  <p style={{ fontSize:13, lineHeight:1.7, color:"var(--ink)", whiteSpace:"pre-wrap", background:"#F7F4EE", padding:"14px 16px" }}>{viewApp.cover}</p>
+                  <div style={{ fontSize:10, letterSpacing:"0.25em", textTransform:"uppercase", color:"rgba(244,239,228,0.3)", marginBottom:8 }}>Cover Letter</div>
+                  <p style={{ fontSize:13, lineHeight:1.7, color:"rgba(244,239,228,0.6)", whiteSpace:"pre-wrap", background:"rgba(0,0,0,0.2)", padding:"14px 16px", margin:0 }}>{viewApp.cover}</p>
                 </div>
               )}
 
               {/* CV */}
               <div>
-                <div style={{ fontSize:10, letterSpacing:"0.25em", textTransform:"uppercase", color:"var(--muted)", marginBottom:8 }}>CV / Résumé</div>
-                {viewApp.cvFile ? (
-                  <a href={cvUrl(viewApp.cvFile)} target="_blank" rel="noreferrer"
-                    style={{ display:"inline-flex", alignItems:"center", gap:8, padding:"11px 20px", background:"var(--ink)", color:"var(--cream)", textDecoration:"none", fontSize:11, letterSpacing:"0.16em", textTransform:"uppercase" }}>
-                    Download CV ↓
-                  </a>
-                ) : <span style={{ fontSize:13, color:"var(--muted)" }}>No file uploaded</span>}
+                <div style={{ fontSize:10, letterSpacing:"0.25em", textTransform:"uppercase", color:"rgba(244,239,228,0.3)", marginBottom:8 }}>CV / Résumé</div>
+                {viewApp.cvFile
+                  ? <a href={cvUrl(viewApp.cvFile)} target="_blank" rel="noreferrer" style={{ display:"inline-flex", alignItems:"center", gap:8, padding:"10px 20px", background:"var(--rust)", color:"#F4EFE4", textDecoration:"none", fontSize:11, letterSpacing:"0.16em", textTransform:"uppercase" }}>Download CV ↓</a>
+                  : <span style={{ fontSize:13, color:"rgba(244,239,228,0.3)" }}>No file uploaded</span>}
               </div>
 
-              {/* Actions */}
-              <div style={{ borderTop:"1px solid var(--border)", paddingTop:20, display:"flex", gap:12 }}>
-                <a href={`mailto:${viewApp.email}?subject=Re: Your application for ${encodeURIComponent(viewApp.jobTitle)}`}
-                  style={{ flex:1, padding:"12px", background:"var(--rust)", color:"var(--cream)", textDecoration:"none", fontSize:11, letterSpacing:"0.16em", textTransform:"uppercase", textAlign:"center" }}>
-                  Reply by Email
-                </a>
-                <button onClick={() => delApp(viewApp)} style={{ padding:"12px 20px", background:"transparent", color:"var(--rust)", border:"1px solid rgba(196,83,58,0.3)", fontSize:11, cursor:"pointer", letterSpacing:"0.1em", textTransform:"uppercase" }}>
-                  Delete
-                </button>
+              {/* Notes */}
+              <div>
+                <div style={{ fontSize:10, letterSpacing:"0.25em", textTransform:"uppercase", color:"rgba(244,239,228,0.3)", marginBottom:8 }}>Internal Notes</div>
+                <textarea defaultValue={viewApp.notes} rows={3}
+                  onBlur={e => saveNotes(viewApp, e.target.value)}
+                  placeholder="Add notes…"
+                  style={{ ...S.panelInput, resize:"vertical" }} />
               </div>
+            </div>
+
+            {/* Action bar */}
+            <div style={{ padding:"20px 32px", borderTop:"1px solid rgba(244,239,228,0.08)", display:"flex", gap:10, flexWrap:"wrap" }}>
+              <button onClick={()=>{ setPanel("interview"); setED(""); }} style={{ flex:1, padding:"11px", background:"rgba(120,60,200,0.15)", color:"rgba(200,160,255,0.9)", border:"1px solid rgba(120,60,200,0.3)", fontSize:11, letterSpacing:"0.14em", textTransform:"uppercase", cursor:"pointer" }}>
+                Schedule Interview
+              </button>
+              <button onClick={()=>{ setEType("approved"); setEMsg(""); setPanel("email"); setED(""); }} style={{ flex:1, padding:"11px", background:"rgba(40,160,80,0.12)", color:"rgba(60,200,100,0.9)", border:"1px solid rgba(40,160,80,0.3)", fontSize:11, letterSpacing:"0.14em", textTransform:"uppercase", cursor:"pointer" }}>
+                Approve
+              </button>
+              <button onClick={()=>{ setEType("rejected"); setEMsg(""); setPanel("email"); setED(""); }} style={{ flex:1, padding:"11px", background:"rgba(196,83,58,0.12)", color:"rgba(220,120,100,0.9)", border:"1px solid rgba(196,83,58,0.3)", fontSize:11, letterSpacing:"0.14em", textTransform:"uppercase", cursor:"pointer" }}>
+                Reject
+              </button>
+              <button onClick={()=>{ setEType("custom"); setESubject(""); setEMsg(""); setPanel("email"); setED(""); }} style={{ padding:"11px 16px", background:"rgba(255,255,255,0.05)", color:"rgba(244,239,228,0.5)", border:"1px solid rgba(244,239,228,0.1)", fontSize:11, letterSpacing:"0.14em", textTransform:"uppercase", cursor:"pointer" }}>
+                Email
+              </button>
+              <button onClick={()=>delApp(viewApp)} style={{ padding:"11px 16px", background:"transparent", color:"rgba(196,83,58,0.6)", border:"1px solid rgba(196,83,58,0.2)", fontSize:11, cursor:"pointer" }}>
+                Delete
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ══ INTERVIEW SCHEDULER ═══════════════════════════════════════════════ */}
+      {viewApp && panel === "interview" && (
+        <div style={{ position:"fixed", inset:0, zIndex:300, display:"flex" }}>
+          <div onClick={()=>setPanel("detail")} style={{ flex:1, background:"rgba(0,0,0,0.6)" }} />
+          <div style={{ width:"min(480px,100vw)", background:"#141312", padding:"36px 32px", overflowY:"auto" }}>
+            <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:28 }}>
+              <div style={{ fontFamily:"var(--font-cormorant)", fontSize:20, fontWeight:300, color:"#F4EFE4" }}>Schedule Interview</div>
+              <button onClick={()=>setPanel("detail")} style={{ background:"none", border:"none", fontSize:20, cursor:"pointer", color:"rgba(244,239,228,0.4)" }}>←</button>
+            </div>
+
+            <div style={{ fontSize:13, color:"rgba(244,239,228,0.45)", marginBottom:24, padding:"12px 14px", background:"rgba(120,60,200,0.1)", borderLeft:"2px solid rgba(120,60,200,0.5)" }}>
+              Sending to <strong style={{ color:"#F4EFE4" }}>{viewApp.name}</strong> — {viewApp.email}
+            </div>
+
+            <div style={{ display:"flex", flexDirection:"column", gap:18 }}>
+              <div>
+                <label style={{ ...S.label, color:"rgba(244,239,228,0.35)" }}>Date <span style={{ color:"var(--rust)" }}>*</span></label>
+                <input type="date" value={iDate} onChange={e=>setIDate(e.target.value)} required style={S.panelInput} />
+              </div>
+              <div>
+                <label style={{ ...S.label, color:"rgba(244,239,228,0.35)" }}>Time <span style={{ color:"var(--rust)" }}>*</span></label>
+                <input type="time" value={iTime} onChange={e=>setITime(e.target.value)} required style={S.panelInput} />
+              </div>
+              <div>
+                <label style={{ ...S.label, color:"rgba(244,239,228,0.35)" }}>Location / Video Link <span style={{ color:"var(--rust)" }}>*</span></label>
+                <input value={iLoc} onChange={e=>setILoc(e.target.value)} placeholder="e.g. 123 Main St or Zoom link" required style={S.panelInput} />
+              </div>
+              <div>
+                <label style={{ ...S.label, color:"rgba(244,239,228,0.35)" }}>Additional Notes</label>
+                <textarea rows={3} value={iNotes} onChange={e=>setINotes(e.target.value)} style={{ ...S.panelInput, resize:"vertical" }} />
+              </div>
+
+              {emailDone && <div style={{ fontSize:12, padding:"10px 14px", background:emailDone.startsWith("Error")?"rgba(196,83,58,0.15)":"rgba(40,160,80,0.12)", color:emailDone.startsWith("Error")?"#e08070":"#60c080", border:`1px solid ${emailDone.startsWith("Error")?"rgba(196,83,58,0.3)":"rgba(40,160,80,0.25)"}` }}>{emailDone}</div>}
+
+              <button disabled={emailSending||!iDate||!iTime||!iLoc} onClick={sendInterview}
+                style={{ padding:"13px", background:"var(--rust)", color:"#F4EFE4", border:"none", fontSize:11, letterSpacing:"0.2em", textTransform:"uppercase", cursor:"pointer", opacity:emailSending?0.6:1, marginTop:8 }}>
+                {emailSending ? "Sending…" : "Send Invite & Schedule"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ══ EMAIL COMPOSER ════════════════════════════════════════════════════ */}
+      {viewApp && panel === "email" && (
+        <div style={{ position:"fixed", inset:0, zIndex:300, display:"flex" }}>
+          <div onClick={()=>setPanel("detail")} style={{ flex:1, background:"rgba(0,0,0,0.6)" }} />
+          <div style={{ width:"min(480px,100vw)", background:"#141312", padding:"36px 32px", overflowY:"auto" }}>
+            <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:28 }}>
+              <div style={{ fontFamily:"var(--font-cormorant)", fontSize:20, fontWeight:300, color:"#F4EFE4" }}>
+                {eType==="approved"?"Approve & Notify":eType==="rejected"?"Reject & Notify":"Compose Email"}
+              </div>
+              <button onClick={()=>setPanel("detail")} style={{ background:"none", border:"none", fontSize:20, cursor:"pointer", color:"rgba(244,239,228,0.4)" }}>←</button>
+            </div>
+
+            <div style={{ fontSize:13, color:"rgba(244,239,228,0.45)", marginBottom:24, padding:"12px 14px", background:"rgba(244,239,228,0.04)", borderLeft:"2px solid rgba(244,239,228,0.15)" }}>
+              To: <strong style={{ color:"#F4EFE4" }}>{viewApp.name}</strong> &lt;{viewApp.email}&gt;
+            </div>
+
+            {/* Type selector for custom */}
+            <div style={{ display:"flex", gap:8, marginBottom:20 }}>
+              {(["approved","rejected","custom"] as const).map(t=>(
+                <button key={t} onClick={()=>setEType(t)} style={{
+                  padding:"6px 14px", border:"1px solid", borderRadius:100, fontSize:11, cursor:"pointer",
+                  background: eType===t?"rgba(244,239,228,0.12)":"transparent",
+                  color: eType===t?"#F4EFE4":"rgba(244,239,228,0.35)",
+                  borderColor: eType===t?"rgba(244,239,228,0.3)":"rgba(244,239,228,0.1)",
+                }}>{t.charAt(0).toUpperCase()+t.slice(1)}</button>
+              ))}
+            </div>
+
+            <div style={{ display:"flex", flexDirection:"column", gap:16 }}>
+              {eType==="custom" && (
+                <div>
+                  <label style={{ ...S.label, color:"rgba(244,239,228,0.35)" }}>Subject</label>
+                  <input value={eSubject} onChange={e=>setESubject(e.target.value)} style={S.panelInput} />
+                </div>
+              )}
+              <div>
+                <label style={{ ...S.label, color:"rgba(244,239,228,0.35)" }}>
+                  {eType==="custom" ? "Message" : "Additional note (optional)"}
+                </label>
+                <textarea rows={6} value={eMsg} onChange={e=>setEMsg(e.target.value)} style={{ ...S.panelInput, resize:"vertical" }} />
+              </div>
+
+              {emailDone && <div style={{ fontSize:12, padding:"10px 14px", background:emailDone.startsWith("Error")?"rgba(196,83,58,0.15)":"rgba(40,160,80,0.12)", color:emailDone.startsWith("Error")?"#e08070":"#60c080", border:`1px solid ${emailDone.startsWith("Error")?"rgba(196,83,58,0.3)":"rgba(40,160,80,0.25)"}` }}>{emailDone}</div>}
+
+              <button disabled={emailSending} onClick={sendComposed}
+                style={{ padding:"13px", background:"var(--rust)", color:"#F4EFE4", border:"none", fontSize:11, letterSpacing:"0.2em", textTransform:"uppercase", cursor:"pointer", opacity:emailSending?0.6:1, marginTop:4 }}>
+                {emailSending ? "Sending…" : eType==="approved"?"Approve & Send":eType==="rejected"?"Reject & Send":"Send Email"}
+              </button>
             </div>
           </div>
         </div>

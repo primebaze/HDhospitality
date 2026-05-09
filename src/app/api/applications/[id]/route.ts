@@ -13,6 +13,25 @@ function writeApps(data: unknown[]) {
   fs.writeFileSync(DATA_FILE, JSON.stringify(data, null, 2));
 }
 
+// Update status or notes
+export async function PATCH(
+  req: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const { id } = await params;
+  const body = await req.json();
+  const apps = readApps();
+  const idx  = apps.findIndex((a: { id: string }) => a.id === id);
+  if (idx === -1) return NextResponse.json({ error: "Not found" }, { status: 404 });
+
+  const allowed = ["status", "notes", "interviewDate", "interviewTime", "interviewLocation"];
+  for (const key of allowed) {
+    if (key in body) apps[idx][key] = String(body[key]).slice(0, 1000);
+  }
+  writeApps(apps);
+  return NextResponse.json(apps[idx]);
+}
+
 export async function DELETE(
   _req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -22,11 +41,9 @@ export async function DELETE(
   const target = apps.find((a: { id: string }) => a.id === id);
   if (!target) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
-  // Delete associated CV file if present
   if (target.cvFile) {
     const filePath = path.join(UPLOAD_DIR, target.cvFile);
-    const resolved = path.resolve(filePath);
-    if (resolved.startsWith(path.resolve(UPLOAD_DIR)) && fs.existsSync(filePath)) {
+    if (path.resolve(filePath).startsWith(path.resolve(UPLOAD_DIR)) && fs.existsSync(filePath)) {
       fs.unlinkSync(filePath);
     }
   }
