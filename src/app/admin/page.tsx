@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import type { Job } from "@/app/api/jobs/route";
 
-const ADMIN_PASSWORD = process.env.NEXT_PUBLIC_ADMIN_PASSWORD ?? "hdrg2024";
+// Password is never stored client-side — validated server-side via /api/admin/verify
 
 type FormState = Omit<Job, "id">;
 const EMPTY_JOB: FormState = { title:"", department:"", location:"", type:"Full-time", description:"", active:true };
@@ -107,9 +107,14 @@ export default function AdminPage() {
 
   useEffect(() => { if (!authed) return; loadJobs(); loadApps(); }, [authed]);
 
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (pw === ADMIN_PASSWORD) { setAuthed(true); setPwError(false); }
+    const res = await fetch("/api/admin/verify", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ password: pw }),
+    });
+    if (res.ok) { setAuthed(true); setPwError(false); }
     else setPwError(true);
   };
 
@@ -185,7 +190,18 @@ export default function AdminPage() {
     setED(res.success ? "Email sent!" : `Error: ${res.error}`);
   };
 
-  const cvUrl = (filename: string) => `/api/uploads/${encodeURIComponent(filename)}?token=${pw}`;
+  const downloadCv = async (filename: string) => {
+    const res = await fetch(`/api/uploads/${encodeURIComponent(filename)}`, {
+      headers: { "x-admin-token": pw },
+      redirect: "follow",
+    });
+    if (!res.ok) return;
+    const blob = await res.blob();
+    const url  = URL.createObjectURL(blob);
+    const a    = document.createElement("a");
+    a.href = url; a.download = filename; a.click();
+    URL.revokeObjectURL(url);
+  };
   const fmtDate = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day:"numeric", month:"short", year:"numeric" });
 
   const filteredApps = statusFilter === "all" ? apps : apps.filter(a => a.status === statusFilter);
@@ -480,7 +496,7 @@ export default function AdminPage() {
               <div>
                 <div style={{ fontSize:10, letterSpacing:"0.25em", textTransform:"uppercase", color:"rgba(244,239,228,0.3)", marginBottom:8 }}>CV / Résumé</div>
                 {viewApp.cv_file
-                  ? <a href={cvUrl(viewApp.cv_file)} target="_blank" rel="noreferrer" style={{ display:"inline-flex", alignItems:"center", gap:8, padding:"10px 20px", background:"var(--rust)", color:"#F4EFE4", textDecoration:"none", fontSize:11, letterSpacing:"0.16em", textTransform:"uppercase" }}>Download CV ↓</a>
+                  ? <button onClick={() => downloadCv(viewApp.cv_file!)} style={{ display:"inline-flex", alignItems:"center", gap:8, padding:"10px 20px", background:"var(--rust)", color:"#F4EFE4", border:"none", cursor:"pointer", fontSize:11, letterSpacing:"0.16em", textTransform:"uppercase" }}>Download CV ↓</button>
                   : <span style={{ fontSize:13, color:"rgba(244,239,228,0.3)" }}>No file uploaded</span>}
               </div>
 
