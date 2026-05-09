@@ -6,6 +6,7 @@ import { resend, FROM, ADMIN } from "@/lib/resend";
 import { applicationReceived, adminNewApplication } from "@/lib/emailTemplates";
 import { requireAdmin } from "@/lib/adminAuth";
 import { rateLimit, getIp } from "@/lib/rateLimit";
+import { serverError } from "@/lib/apiError";
 
 const MAX_SIZE = 10 * 1024 * 1024;
 
@@ -45,7 +46,7 @@ export async function GET(req: NextRequest) {
     .select("*")
     .order("submitted_at", { ascending: false });
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) return serverError(error);
   return NextResponse.json(data);
 }
 
@@ -146,7 +147,7 @@ export async function POST(req: NextRequest) {
       .select()
       .single();
 
-    if (dbError) return NextResponse.json({ error: dbError.message }, { status: 500 });
+    if (dbError) return serverError(dbError);
 
     // ── Send emails (fire-and-forget) ─────────────────────────────────────────
     const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://hdrestaurantgroup.com";

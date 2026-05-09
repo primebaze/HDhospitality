@@ -88,20 +88,19 @@ export default function AdminPage() {
   // ── Status filter ─────────────────────────────────────────────────────────
   const [statusFilter, setStatusFilter] = useState<AppStatus|"all">("all");
 
-  const token = pw || "hdrg2024"; // after auth pw is still in state
-
   // ── Load ──────────────────────────────────────────────────────────────────
   const loadJobs = async () => {
     setLJ(true);
     const res = await fetch("/api/jobs");
-    setJobs(await res.json());
+    const data = await res.json();
+    setJobs(Array.isArray(data) ? data : []);
     setLJ(false);
   };
   const loadApps = async () => {
     setLA(true);
-    const res = await fetch("/api/applications");
+    const res = await fetch("/api/applications", { headers: { "x-admin-token": pw } });
     const data = await res.json();
-    setApps(data);
+    setApps(Array.isArray(data) ? data : []);
     setLA(false);
   };
 
