@@ -1,15 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import fs from "fs";
-import path from "path";
-
-const FILE = path.join(process.cwd(), "src/data/jobs.json");
-
-function read() {
-  return JSON.parse(fs.readFileSync(FILE, "utf-8")) as Job[];
-}
-function write(data: Job[]) {
-  fs.writeFileSync(FILE, JSON.stringify(data, null, 2));
-}
+import { supabase } from "@/lib/supabase";
 
 export interface Job {
   id: string;
@@ -22,22 +12,31 @@ export interface Job {
 }
 
 export async function GET() {
-  return NextResponse.json(read());
+  const { data, error } = await supabase
+    .from("jobs")
+    .select("*")
+    .order("created_at", { ascending: false });
+
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  return NextResponse.json(data);
 }
 
 export async function POST(req: NextRequest) {
   const body = await req.json();
-  const jobs = read();
-  const newJob: Job = {
-    id: Date.now().toString(),
-    title: body.title,
-    department: body.department,
-    location: body.location,
-    type: body.type,
-    description: body.description,
-    active: body.active ?? true,
-  };
-  jobs.push(newJob);
-  write(jobs);
-  return NextResponse.json(newJob, { status: 201 });
+
+  const { data, error } = await supabase
+    .from("jobs")
+    .insert({
+      title:       String(body.title       ?? "").trim(),
+      department:  String(body.department  ?? "").trim(),
+      location:    String(body.location    ?? "").trim(),
+      type:        String(body.type        ?? "Full-time").trim(),
+      description: String(body.description ?? "").trim(),
+      active:      body.active ?? true,
+    })
+    .select()
+    .single();
+
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  return NextResponse.json(data, { status: 201 });
 }

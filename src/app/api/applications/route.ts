@@ -1,12 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import path from "path";
-import fs from "fs";
 import { randomUUID } from "crypto";
+import { supabase } from "@/lib/supabase";
 import { resend, FROM, ADMIN } from "@/lib/resend";
 import { applicationReceived, adminNewApplication } from "@/lib/emailTemplates";
-
-const DATA_FILE = path.join(process.cwd(), "src/data/applications.json");
-const UPLOAD_DIR = path.join(process.cwd(), "uploads/cvs");
 
 const MAX_SIZE = 10 * 1024 * 1024;
 
@@ -21,37 +18,29 @@ const ALLOWED_MIMES = new Set([
 ]);
 
 const MAGIC: Array<{ mime: string; bytes: number[] }> = [
-  { mime: "application/pdf",  bytes: [0x25, 0x50, 0x44, 0x46] },
-  { mime: "image/png",        bytes: [0x89, 0x50, 0x4e, 0x47] },
-  { mime: "image/jpeg",       bytes: [0xff, 0xd8, 0xff] },
+  { mime: "application/pdf",    bytes: [0x25, 0x50, 0x44, 0x46] },
+  { mime: "image/png",          bytes: [0x89, 0x50, 0x4e, 0x47] },
+  { mime: "image/jpeg",         bytes: [0xff, 0xd8, 0xff] },
   { mime: "application/msword", bytes: [0xd0, 0xcf, 0x11, 0xe0] },
   { mime: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-                              bytes: [0x50, 0x4b, 0x03, 0x04] },
+                                bytes: [0x50, 0x4b, 0x03, 0x04] },
 ];
 
 function checkMagicBytes(buf: Buffer): string | null {
   for (const sig of MAGIC) {
-    if (buf.length < sig.bytes.length) continue;
-    if (sig.bytes.every((b, i) => buf[i] === b)) return sig.mime;
+    if (buf.length >= sig.bytes.length && sig.bytes.every((b, i) => buf[i] === b)) return sig.mime;
   }
   return null;
 }
 
-function sanitizeFilename(original: string): string {
-  const ext = path.extname(original).toLowerCase();
-  return `${Date.now()}-${randomUUID()}${ext}`;
-}
-
-function readApps() {
-  if (!fs.existsSync(DATA_FILE)) return [];
-  return JSON.parse(fs.readFileSync(DATA_FILE, "utf8"));
-}
-function writeApps(data: unknown[]) {
-  fs.writeFileSync(DATA_FILE, JSON.stringify(data, null, 2));
-}
-
 export async function GET() {
-  return NextResponse.json(readApps());
+  const { data, error } = await supabase
+    .from("applications")
+    .select("*")
+    .order("submitted_at", { ascending: false });
+
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  return NextResponse.json(data);
 }
 
 export async function POST(req: NextRequest) {
@@ -75,7 +64,8 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Invalid email" }, { status: 400 });
     }
 
-    let savedFilename: string | null = null;
+    // ── File validation & upload to Supabase Storage ─────────────────────────
+    let cvStoragePath: string | null = null;
     const file = formData.get("cv") as File | null;
 
     if (file && file.size > 0) {
@@ -89,12 +79,14 @@ export async function POST(req: NextRequest) {
       if (!ALLOWED_MIMES.has(file.type)) {
         return NextResponse.json({ error: "File type not allowed" }, { status: 400 });
       }
+
       const arrayBuf = await file.arrayBuffer();
       const buf = Buffer.from(arrayBuf);
       const detectedMime = checkMagicBytes(buf);
       if (!detectedMime || !ALLOWED_MIMES.has(detectedMime)) {
         return NextResponse.json({ error: "File content does not match allowed types" }, { status: 400 });
       }
+
       const extMimeMap: Record<string, string[]> = {
         ".pdf":  ["application/pdf"],
         ".doc":  ["application/msword"],
@@ -106,28 +98,37 @@ export async function POST(req: NextRequest) {
       if (!extMimeMap[ext]?.includes(detectedMime)) {
         return NextResponse.json({ error: "File extension does not match file content" }, { status: 400 });
       }
-      if (!fs.existsSync(UPLOAD_DIR)) fs.mkdirSync(UPLOAD_DIR, { recursive: true });
-      savedFilename = sanitizeFilename(file.name);
-      const dest = path.join(UPLOAD_DIR, savedFilename);
-      if (!path.resolve(dest).startsWith(path.resolve(UPLOAD_DIR))) {
-        return NextResponse.json({ error: "Invalid file path" }, { status: 400 });
+
+      // Sanitised random filename — never trust user-supplied name
+      const safeFilename = `${Date.now()}-${randomUUID()}${ext}`;
+      cvStoragePath = safeFilename;
+
+      const { error: uploadError } = await supabase.storage
+        .from("cvs")
+        .upload(safeFilename, buf, { contentType: detectedMime, upsert: false });
+
+      if (uploadError) {
+        return NextResponse.json({ error: "File upload failed" }, { status: 500 });
       }
-      fs.writeFileSync(dest, buf);
     }
 
-    const apps = readApps();
-    const newApp = {
-      id: randomUUID(),
-      jobId, jobTitle, name, email, phone, address, city, linkedin, cover,
-      cvFile: savedFilename,
-      status: "pending",
-      notes: "",
-      submittedAt: new Date().toISOString(),
-    };
-    apps.push(newApp);
-    writeApps(apps);
+    // ── Persist application to database ──────────────────────────────────────
+    const { data: newApp, error: dbError } = await supabase
+      .from("applications")
+      .insert({
+        job_id:    jobId,
+        job_title: jobTitle,
+        name, email, phone, address, city, linkedin, cover,
+        cv_file:   cvStoragePath,
+        status:    "pending",
+        notes:     "",
+      })
+      .select()
+      .single();
 
-    // Send emails (fire-and-forget — don't block submission if email fails)
+    if (dbError) return NextResponse.json({ error: dbError.message }, { status: 500 });
+
+    // ── Send emails (fire-and-forget) ─────────────────────────────────────────
     const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://hdrestaurantgroup.com";
     Promise.all([
       resend.emails.send({
@@ -140,10 +141,11 @@ export async function POST(req: NextRequest) {
         subject: `New Application: ${name} — ${jobTitle}`,
         html: adminNewApplication(name, email, jobTitle, city, `${siteUrl}/admin`),
       }),
-    ]).catch(err => console.error("Email send error:", err));
+    ]).catch(err => console.error("Email error:", err));
 
     return NextResponse.json({ success: true, id: newApp.id }, { status: 201 });
-  } catch {
+  } catch (err) {
+    console.error(err);
     return NextResponse.json({ error: "Server error" }, { status: 500 });
   }
 }

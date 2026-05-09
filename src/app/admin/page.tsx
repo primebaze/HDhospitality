@@ -12,8 +12,8 @@ type AppStatus = "pending" | "reviewed" | "interview" | "approved" | "rejected";
 
 type Application = {
   id: string;
-  jobId: string;
-  jobTitle: string;
+  job_id: string;
+  job_title: string;
   name: string;
   email: string;
   phone: string;
@@ -21,13 +21,13 @@ type Application = {
   city: string;
   linkedin: string;
   cover: string;
-  cvFile: string | null;
+  cv_file: string | null;
   status: AppStatus;
   notes: string;
-  interviewDate?: string;
-  interviewTime?: string;
-  interviewLocation?: string;
-  submittedAt: string;
+  interview_date?: string;
+  interview_time?: string;
+  interview_location?: string;
+  submitted_at: string;
 };
 
 const STATUS_COLORS: Record<AppStatus, { bg: string; color: string }> = {
@@ -159,23 +159,23 @@ export default function AdminPage() {
     // Save dates to record
     await fetch(`/api/applications/${viewApp.id}`, {
       method:"PATCH", headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({ status:"interview", interviewDate:iDate, interviewTime:iTime, interviewLocation:iLoc }),
+      body:JSON.stringify({ status:"interview", interviewDate:iDate, interviewTime:iTime, interviewLocation:iLoc }), // PATCH handler maps these keys
     });
     const res = await sendEmail({
-      type:"interview", to:viewApp.email, name:viewApp.name, jobTitle:viewApp.jobTitle,
+      type:"interview", to:viewApp.email, name:viewApp.name, jobTitle:viewApp.job_title,
       date:iDate, time:iTime, location:iLoc, notes:iNotes,
     }, pw);
     setES(false);
     setED(res.success ? "Interview invite sent!" : `Error: ${res.error}`);
     await loadApps();
-    setViewApp({ ...viewApp, status:"interview", interviewDate:iDate, interviewTime:iTime, interviewLocation:iLoc });
+    setViewApp({ ...viewApp, status:"interview", interview_date:iDate, interview_time:iTime, interview_location:iLoc });
   };
 
   // ── Send email ────────────────────────────────────────────────────────────
   const sendComposed = async () => {
     if (!viewApp) return;
     setES(true); setED("");
-    const payload: Record<string,string> = { type:eType, to:viewApp.email, name:viewApp.name, jobTitle:viewApp.jobTitle, message:eMsg };
+    const payload: Record<string,string> = { type:eType, to:viewApp.email, name:viewApp.name, jobTitle:viewApp.job_title, message:eMsg };
     if (eType === "custom") payload.subject = eSubject;
     if (eType === "approved" || eType === "rejected") {
       await updateStatus(viewApp, eType);
@@ -339,9 +339,9 @@ export default function AdminPage() {
                             <div style={{ fontWeight:500, color:"var(--ink)" }}>{app.name}</div>
                             <div style={{ fontSize:11, color:"var(--muted)", marginTop:2 }}>{app.email}</div>
                           </td>
-                          <td style={{ padding:"14px 16px", color:"var(--muted)" }}>{app.jobTitle}</td>
+                          <td style={{ padding:"14px 16px", color:"var(--muted)" }}>{app.job_title}</td>
                           <td style={{ padding:"14px 16px", color:"var(--muted)" }}>{app.city||"—"}</td>
-                          <td style={{ padding:"14px 16px", color:"var(--muted)", whiteSpace:"nowrap" }}>{fmtDate(app.submittedAt)}</td>
+                          <td style={{ padding:"14px 16px", color:"var(--muted)", whiteSpace:"nowrap" }}>{fmtDate(app.submitted_at)}</td>
                           <td style={{ padding:"14px 16px" }}>
                             <select value={app.status} onChange={e=>updateStatus(app, e.target.value as AppStatus)}
                               style={{ padding:"4px 8px", border:"1px solid var(--border)", fontSize:11, background:"transparent", color:"var(--ink)", cursor:"pointer", outline:"none" }}>
@@ -431,7 +431,7 @@ export default function AdminPage() {
             {/* Status bar */}
             <div style={{ padding:"16px 32px", background:"rgba(0,0,0,0.2)", display:"flex", alignItems:"center", gap:16, flexWrap:"wrap" }}>
               <StatusBadge s={viewApp.status as AppStatus} />
-              <div style={{ fontSize:11, color:"rgba(244,239,228,0.35)", marginLeft:"auto" }}>{fmtDate(viewApp.submittedAt)}</div>
+              <div style={{ fontSize:11, color:"rgba(244,239,228,0.35)", marginLeft:"auto" }}>{fmtDate(viewApp.submitted_at)}</div>
             </div>
 
             {/* Content */}
@@ -439,7 +439,7 @@ export default function AdminPage() {
 
               {/* Info grid */}
               <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:16 }}>
-                {[["Role",viewApp.jobTitle],["Email",viewApp.email],["Phone",viewApp.phone||"—"],["City",viewApp.city||"—"]].map(([k,v])=>(
+                {[["Role",viewApp.job_title],["Email",viewApp.email],["Phone",viewApp.phone||"—"],["City",viewApp.city||"—"]].map(([k,v])=>(
                   <div key={k}>
                     <div style={{ fontSize:10, letterSpacing:"0.25em", textTransform:"uppercase", color:"rgba(244,239,228,0.3)", marginBottom:4 }}>{k}</div>
                     <div style={{ fontSize:13, color:"#F4EFE4" }}>{v}</div>
@@ -461,11 +461,11 @@ export default function AdminPage() {
                 </div>
               )}
 
-              {viewApp.interviewDate && (
+              {viewApp.interview_date && (
                 <div style={{ padding:"14px 16px", background:"rgba(120,60,200,0.1)", borderLeft:"2px solid rgba(120,60,200,0.6)" }}>
                   <div style={{ fontSize:10, letterSpacing:"0.25em", textTransform:"uppercase", color:"rgba(120,60,200,0.8)", marginBottom:8 }}>Interview Scheduled</div>
-                  <div style={{ fontSize:13, color:"#F4EFE4" }}>{viewApp.interviewDate} at {viewApp.interviewTime}</div>
-                  {viewApp.interviewLocation && <div style={{ fontSize:12, color:"rgba(244,239,228,0.45)", marginTop:4 }}>{viewApp.interviewLocation}</div>}
+                  <div style={{ fontSize:13, color:"#F4EFE4" }}>{viewApp.interview_date} at {viewApp.interview_time}</div>
+                  {viewApp.interview_location && <div style={{ fontSize:12, color:"rgba(244,239,228,0.45)", marginTop:4 }}>{viewApp.interview_location}</div>}
                 </div>
               )}
 
@@ -479,8 +479,8 @@ export default function AdminPage() {
               {/* CV */}
               <div>
                 <div style={{ fontSize:10, letterSpacing:"0.25em", textTransform:"uppercase", color:"rgba(244,239,228,0.3)", marginBottom:8 }}>CV / Résumé</div>
-                {viewApp.cvFile
-                  ? <a href={cvUrl(viewApp.cvFile)} target="_blank" rel="noreferrer" style={{ display:"inline-flex", alignItems:"center", gap:8, padding:"10px 20px", background:"var(--rust)", color:"#F4EFE4", textDecoration:"none", fontSize:11, letterSpacing:"0.16em", textTransform:"uppercase" }}>Download CV ↓</a>
+                {viewApp.cv_file
+                  ? <a href={cvUrl(viewApp.cv_file)} target="_blank" rel="noreferrer" style={{ display:"inline-flex", alignItems:"center", gap:8, padding:"10px 20px", background:"var(--rust)", color:"#F4EFE4", textDecoration:"none", fontSize:11, letterSpacing:"0.16em", textTransform:"uppercase" }}>Download CV ↓</a>
                   : <span style={{ fontSize:13, color:"rgba(244,239,228,0.3)" }}>No file uploaded</span>}
               </div>
 

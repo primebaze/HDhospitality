@@ -1,26 +1,37 @@
 import { NextRequest, NextResponse } from "next/server";
-import fs from "fs";
-import path from "path";
-import type { Job } from "../route";
+import { supabase } from "@/lib/supabase";
 
-const FILE = path.join(process.cwd(), "src/data/jobs.json");
-function read(): Job[] { return JSON.parse(fs.readFileSync(FILE, "utf-8")); }
-function write(data: Job[]) { fs.writeFileSync(FILE, JSON.stringify(data, null, 2)); }
-
-export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export async function PUT(
+  req: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
   const { id } = await params;
   const body = await req.json();
-  const jobs = read();
-  const idx = jobs.findIndex(j => j.id === id);
-  if (idx === -1) return NextResponse.json({ error: "Not found" }, { status: 404 });
-  jobs[idx] = { ...jobs[idx], ...body, id };
-  write(jobs);
-  return NextResponse.json(jobs[idx]);
+
+  const { data, error } = await supabase
+    .from("jobs")
+    .update({
+      title:       String(body.title       ?? "").trim(),
+      department:  String(body.department  ?? "").trim(),
+      location:    String(body.location    ?? "").trim(),
+      type:        String(body.type        ?? "Full-time").trim(),
+      description: String(body.description ?? "").trim(),
+      active:      body.active ?? true,
+    })
+    .eq("id", id)
+    .select()
+    .single();
+
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  return NextResponse.json(data);
 }
 
-export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export async function DELETE(
+  _req: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
   const { id } = await params;
-  const jobs = read().filter(j => j.id !== id);
-  write(jobs);
+  const { error } = await supabase.from("jobs").delete().eq("id", id);
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   return NextResponse.json({ ok: true });
 }
