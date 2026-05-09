@@ -17,7 +17,7 @@ export default function VideoHero() {
       </video>
 
       {/* Gradient overlay */}
-      <div style={{ position: "absolute", inset: 0, background: "linear-gradient(to top, rgba(10,9,7,0.9) 0%, rgba(10,9,7,0.2) 60%, rgba(10,9,7,0.4) 100%)" }} />
+      <div style={{ position: "absolute", inset: 0, background: "linear-gradient(to top, rgba(10,9,7,0.97) 0%, rgba(10,9,7,0.6) 50%, rgba(10,9,7,0.75) 100%)" }} />
 
       {/* Content */}
       <div style={{
