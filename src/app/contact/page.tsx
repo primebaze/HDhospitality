@@ -89,7 +89,7 @@ export default function ContactPage() {
                       value={form[f.id]} onChange={e => setForm(p => ({...p,[f.id]:e.target.value}))}
                       style={{
                         width:"100%", padding:"14px 16px",
-                        background:"transparent", border:"1px solid var(--border-strong)",
+                        background:"#F4EFE4", border:"1px solid var(--border-strong)",
                         fontSize:14, color:"var(--ink)", outline:"none",
                         transition:"border-color 0.2s",
                         fontFamily:"var(--font-inter)",
@@ -109,7 +109,7 @@ export default function ContactPage() {
                     value={form.message} onChange={e => setForm(p => ({...p,message:e.target.value}))}
                     style={{
                       width:"100%", padding:"14px 16px",
-                      background:"transparent", border:"1px solid var(--border-strong)",
+                      background:"#F4EFE4", border:"1px solid var(--border-strong)",
                       fontSize:14, color:"var(--ink)", outline:"none", resize:"vertical",
                       transition:"border-color 0.2s", fontFamily:"var(--font-inter)",
                     }}
