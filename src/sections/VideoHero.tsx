@@ -37,7 +37,7 @@ export default function VideoHero() {
         >
           <div style={{ width: 28, height: 1, background: "var(--rust)" }} />
           <span style={{ fontSize: 10, letterSpacing: "0.4em", textTransform: "uppercase", color: "rgba(244,239,228,0.6)" }}>
-            Hospitality Group · Est. 2009
+            Hospitality Group · Est. 2026
           </span>
         </motion.div>
 

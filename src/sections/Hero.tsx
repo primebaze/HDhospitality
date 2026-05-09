@@ -40,7 +40,7 @@ export default function Hero() {
           style={{ display: "flex", alignItems: "center", gap: 14, marginBottom: isMobile ? 32 : 48 }}
         >
           <div style={{ width: 28, height: 1, background: "var(--rust)" }} />
-          <span style={{ fontSize: 10, letterSpacing: "0.4em", textTransform: "uppercase", color: "var(--rust)" }}>Hospitality · Est. 2009</span>
+          <span style={{ fontSize: 10, letterSpacing: "0.4em", textTransform: "uppercase", color: "var(--rust)" }}>Hospitality · Est. 2026</span>
         </motion.div>
 
         {/* Big heading */}
@@ -100,7 +100,7 @@ export default function Hero() {
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.9 }}>
             <div style={{ height: 1, background: "var(--border)", marginBottom: 32 }} />
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
-              <span style={{ fontFamily: "var(--font-cormorant)", fontSize: 120, fontWeight: 300, color: "rgba(15,14,13,0.06)", lineHeight: 1 }}>2009</span>
+              <span style={{ fontFamily: "var(--font-cormorant)", fontSize: 120, fontWeight: 300, color: "rgba(15,14,13,0.06)", lineHeight: 1 }}>2026</span>
               <span style={{ fontSize: 11, color: "var(--muted)", letterSpacing: "0.15em", textTransform: "uppercase" }}>Founded</span>
             </div>
           </motion.div>
