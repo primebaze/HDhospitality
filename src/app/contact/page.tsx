@@ -16,6 +16,18 @@ const FIELDS = [
 
 type FieldId = typeof FIELDS[number]["id"];
 
+// Dark palette — layered shades
+const D = {
+  bg:       "#0F0E0D",   // page
+  surface:  "#1A1917",   // left info panel + form card
+  input:    "#242220",   // input fields
+  border:   "rgba(244,239,228,0.08)",
+  borderHi: "rgba(196,83,58,0.7)",
+  text:     "#F4EFE4",
+  muted:    "rgba(244,239,228,0.38)",
+  rust:     "#C4533A",
+};
+
 export default function ContactPage() {
   const isMobile = useIsMobile();
   const [form, setForm] = useState<Record<FieldId | "message", string>>({ name:"", email:"", company:"", subject:"", message:"" });
@@ -25,9 +37,18 @@ export default function ContactPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSending(true);
-    await new Promise(r => setTimeout(r, 900)); // simulate send
+    await new Promise(r => setTimeout(r, 900));
     setSending(false);
     setSent(true);
+  };
+
+  const inputStyle: React.CSSProperties = {
+    width: "100%", padding: "13px 16px",
+    background: D.input,
+    border: `1px solid ${D.border}`,
+    fontSize: 14, color: D.text,
+    outline: "none", transition: "border-color 0.2s",
+    fontFamily: "var(--font-inter)",
   };
 
   return (
@@ -35,98 +56,105 @@ export default function ContactPage() {
       <Cursor />
       <Nav solid />
 
-      <main style={{ minHeight:"100svh", background:"var(--cream)", paddingTop: isMobile ? 80 : 100 }}>
-        <div style={{ maxWidth:1100, margin:"0 auto", padding: isMobile ? "60px 24px 80px" : "80px 60px 120px", display:"grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: isMobile ? 48 : 100, alignItems:"start" }}>
+      <main style={{ minHeight: "100svh", background: D.bg, paddingTop: isMobile ? 72 : 88 }}>
+        <div style={{
+          maxWidth: 1100, margin: "0 auto",
+          padding: isMobile ? "48px 24px 80px" : "72px 60px 100px",
+          display: "grid",
+          gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr",
+          gap: isMobile ? 2 : 2,
+          alignItems: "stretch",
+        }}>
 
-          {/* Left — info */}
-          <div>
-            <motion.div initial={{opacity:0,x:-16}} animate={{opacity:1,x:0}} transition={{duration:0.5}}
-              style={{display:"flex",alignItems:"center",gap:14,marginBottom:24}}>
-              <div style={{width:24,height:1,background:"var(--rust)"}} />
-              <span style={{fontSize:10,letterSpacing:"0.4em",textTransform:"uppercase",color:"var(--rust)"}}>Contact</span>
-            </motion.div>
+          {/* Left — info panel */}
+          <motion.div
+            initial={{ opacity:0, y:20 }} animate={{ opacity:1, y:0 }}
+            transition={{ duration:0.6, ease:"easeOut" }}
+            style={{ background: D.surface, padding: isMobile ? "36px 24px" : "56px 48px", display:"flex", flexDirection:"column", justifyContent:"space-between", gap:40 }}
+          >
+            <div>
+              <div style={{ display:"flex", alignItems:"center", gap:12, marginBottom:20 }}>
+                <div style={{ width:22, height:1, background:D.rust }} />
+                <span style={{ fontSize:10, letterSpacing:"0.4em", textTransform:"uppercase", color:D.rust }}>Contact</span>
+              </div>
+              <h1 style={{ fontFamily:"var(--font-cormorant)", fontSize: isMobile ? "clamp(36px,9vw,48px)" : "clamp(42px,4.5vw,60px)", fontWeight:300, lineHeight:1, color:D.text, margin:0 }}>
+                Let&apos;s start a<br /><em style={{ fontStyle:"italic", color:D.rust }}>conversation.</em>
+              </h1>
+            </div>
 
-            <motion.h1 initial={{opacity:0,y:24}} animate={{opacity:1,y:0}} transition={{duration:0.7,ease:"easeOut",delay:0.1}}
-              style={{fontFamily:"var(--font-cormorant)",fontSize: isMobile ? "clamp(40px,10vw,56px)" : "clamp(48px,5vw,68px)",fontWeight:300,lineHeight:0.95,marginBottom:32,color:"var(--ink)"}}>
-              Let&apos;s start a<br /><em style={{fontStyle:"italic",color:"var(--rust)"}}>conversation.</em>
-            </motion.h1>
-
-            <motion.div initial={{opacity:0,y:16}} animate={{opacity:1,y:0}} transition={{duration:0.6,delay:0.25}}
-              style={{display:"flex",flexDirection:"column",gap:16,paddingTop:32,borderTop:"1px solid var(--border)"}}>
-              <div>
-                <div style={{fontSize:10,letterSpacing:"0.3em",textTransform:"uppercase",color:"var(--muted)",marginBottom:6}}>Email</div>
-                <a href="mailto:hello@hdrestaurantgroup.com" style={{fontSize:14,color:"var(--ink)",textDecoration:"none"}}>hello@hdrestaurantgroup.com</a>
-              </div>
-              <div>
-                <div style={{fontSize:10,letterSpacing:"0.3em",textTransform:"uppercase",color:"var(--muted)",marginBottom:6}}>Phone</div>
-                <span style={{fontSize:14,color:"var(--ink)"}}>+1 (234) 567-890</span>
-              </div>
-              <div>
-                <div style={{fontSize:10,letterSpacing:"0.3em",textTransform:"uppercase",color:"var(--muted)",marginBottom:6}}>Offices</div>
-                <span style={{fontSize:14,color:"var(--ink)",lineHeight:1.7}}>New York · Los Angeles · Chicago</span>
-              </div>
-            </motion.div>
-          </div>
+            <div style={{ display:"flex", flexDirection:"column", gap:24, paddingTop:32, borderTop:`1px solid ${D.border}` }}>
+              {[
+                { label:"Email",   value:"hello@hdrestaurantgroup.com", href:"mailto:hello@hdrestaurantgroup.com" },
+                { label:"Phone",   value:"+1 (234) 567-890" },
+                { label:"Offices", value:"New York · Los Angeles · Chicago" },
+              ].map(item => (
+                <div key={item.label}>
+                  <div style={{ fontSize:10, letterSpacing:"0.3em", textTransform:"uppercase", color:D.muted, marginBottom:6 }}>{item.label}</div>
+                  {item.href
+                    ? <a href={item.href} style={{ fontSize:14, color:D.text, textDecoration:"none", transition:"color 0.2s" }}
+                        onMouseEnter={e => ((e.currentTarget as HTMLElement).style.color=D.rust)}
+                        onMouseLeave={e => ((e.currentTarget as HTMLElement).style.color=D.text)}
+                      >{item.value}</a>
+                    : <span style={{ fontSize:14, color:D.text, lineHeight:1.6 }}>{item.value}</span>
+                  }
+                </div>
+              ))}
+            </div>
+          </motion.div>
 
           {/* Right — form */}
-          <motion.div initial={{opacity:0,y:24}} animate={{opacity:1,y:0}} transition={{duration:0.7,ease:"easeOut",delay:0.2}}>
+          <motion.div
+            initial={{ opacity:0, y:20 }} animate={{ opacity:1, y:0 }}
+            transition={{ duration:0.6, ease:"easeOut", delay:0.1 }}
+            style={{ background: "#141312", padding: isMobile ? "36px 24px" : "56px 48px" }}
+          >
             {sent ? (
-              <motion.div initial={{opacity:0,scale:0.97}} animate={{opacity:1,scale:1}} transition={{duration:0.5}}
-                style={{padding:"48px 40px",background:"var(--cream-2)",border:"1px solid var(--border)",textAlign:"center"}}>
-                <div style={{fontSize:32,marginBottom:16}}>✓</div>
-                <div style={{fontFamily:"var(--font-cormorant)",fontSize:28,fontWeight:300,color:"var(--ink)",marginBottom:12}}>Message received.</div>
-                <div style={{fontSize:14,color:"var(--muted)"}}>We&apos;ll be in touch within 24 hours.</div>
+              <motion.div initial={{ opacity:0, scale:0.97 }} animate={{ opacity:1, scale:1 }}
+                style={{ height:"100%", display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", gap:16, textAlign:"center" }}>
+                <div style={{ width:48, height:48, borderRadius:"50%", border:`1px solid ${D.rust}`, display:"flex", alignItems:"center", justifyContent:"center", color:D.rust, fontSize:20 }}>✓</div>
+                <div style={{ fontFamily:"var(--font-cormorant)", fontSize:26, fontWeight:300, color:D.text }}>Message received.</div>
+                <div style={{ fontSize:13, color:D.muted }}>We&apos;ll be in touch within 24 hours.</div>
               </motion.div>
             ) : (
-              <form onSubmit={handleSubmit} style={{display:"flex",flexDirection:"column",gap:20}}>
+              <form onSubmit={handleSubmit} style={{ display:"flex", flexDirection:"column", gap:18 }}>
                 {FIELDS.map(f => (
                   <div key={f.id}>
-                    <label style={{display:"block",fontSize:10,letterSpacing:"0.3em",textTransform:"uppercase",color:"var(--muted)",marginBottom:8}}>
-                      {f.label}{f.required && <span style={{color:"var(--rust)"}}> *</span>}
+                    <label style={{ display:"block", fontSize:10, letterSpacing:"0.3em", textTransform:"uppercase", color:D.muted, marginBottom:8 }}>
+                      {f.label}{f.required && <span style={{ color:D.rust }}> *</span>}
                     </label>
                     <input
                       type={f.type} required={f.required}
                       value={form[f.id]} onChange={e => setForm(p => ({...p,[f.id]:e.target.value}))}
-                      style={{
-                        width:"100%", padding:"14px 16px",
-                        background:"#F4EFE4", border:"1px solid var(--border-strong)",
-                        fontSize:14, color:"var(--ink)", outline:"none",
-                        transition:"border-color 0.2s",
-                        fontFamily:"var(--font-inter)",
-                      }}
-                      onFocus={e => (e.target.style.borderColor="var(--rust)")}
-                      onBlur={e => (e.target.style.borderColor="var(--border-strong)")}
+                      style={inputStyle}
+                      onFocus={e => (e.target.style.borderColor = D.borderHi)}
+                      onBlur={e  => (e.target.style.borderColor = D.border)}
                     />
                   </div>
                 ))}
 
                 <div>
-                  <label style={{display:"block",fontSize:10,letterSpacing:"0.3em",textTransform:"uppercase",color:"var(--muted)",marginBottom:8}}>
-                    Message <span style={{color:"var(--rust)"}}>*</span>
+                  <label style={{ display:"block", fontSize:10, letterSpacing:"0.3em", textTransform:"uppercase", color:D.muted, marginBottom:8 }}>
+                    Message <span style={{ color:D.rust }}>*</span>
                   </label>
                   <textarea
                     required rows={5}
                     value={form.message} onChange={e => setForm(p => ({...p,message:e.target.value}))}
-                    style={{
-                      width:"100%", padding:"14px 16px",
-                      background:"#F4EFE4", border:"1px solid var(--border-strong)",
-                      fontSize:14, color:"var(--ink)", outline:"none", resize:"vertical",
-                      transition:"border-color 0.2s", fontFamily:"var(--font-inter)",
-                    }}
-                    onFocus={e => (e.target.style.borderColor="var(--rust)")}
-                    onBlur={e => (e.target.style.borderColor="var(--border-strong)")}
+                    style={{ ...inputStyle, resize:"vertical" }}
+                    onFocus={e => (e.target.style.borderColor = D.borderHi)}
+                    onBlur={e  => (e.target.style.borderColor = D.border)}
                   />
                 </div>
 
                 <button type="submit" disabled={sending} style={{
-                  padding:"15px 40px", background:"var(--ink)", color:"var(--cream)",
+                  marginTop:8, padding:"14px 36px",
+                  background: D.rust, color: D.text,
                   border:"none", fontSize:11, letterSpacing:"0.2em",
                   textTransform:"uppercase", cursor:"pointer",
                   transition:"background 0.3s", alignSelf:"flex-start",
                   opacity: sending ? 0.7 : 1,
                 }}
-                  onMouseEnter={e => { if(!sending)(e.currentTarget as HTMLElement).style.background="var(--rust)"; }}
-                  onMouseLeave={e => (e.currentTarget as HTMLElement).style.background="var(--ink)"}
+                  onMouseEnter={e => { if(!sending)(e.currentTarget as HTMLElement).style.background="#A8432C"; }}
+                  onMouseLeave={e => (e.currentTarget as HTMLElement).style.background=D.rust}
                 >
                   {sending ? "Sending…" : "Send Message"}
                 </button>
