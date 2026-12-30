@@ -94,6 +94,37 @@ function SidePanel({ title, sub, wide, onClose, onBack, children }: {
   );
 }
 
+// Asks before a status change that the applicant would expect to hear about
+function AskToEmail({ app, status, onEmail, onLabelOnly, onCancel }: {
+  app: Application; status: AppStatus; onEmail: () => void; onLabelOnly: () => void; onCancel: () => void;
+}) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onCancel(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onCancel]);
+
+  return (
+    <div className={`${s.overlay} ${s.center}`}>
+      <div className={s.scrim} onClick={onCancel} />
+      <div className={s.ask} role="dialog" aria-modal="true" aria-labelledby="ask-title">
+        <h2 id="ask-title">Email {app.name} too?</h2>
+        <p>
+          {status === "interview"
+            ? "Next you can add the date, time and place, then send the invite."
+            : `Next you can add a note, then send the email saying they were ${status === "approved" ? "approved" : "not successful"}.`}
+          {" "}Nothing is sent until you press send.
+        </p>
+        <div className={s.askFoot}>
+          <button type="button" autoFocus onClick={onEmail} className={`${s.btn} ${s.primary}`}>Yes, write the email</button>
+          <button type="button" onClick={onLabelOnly} className={s.btn}>No, just change the label</button>
+          <button type="button" onClick={onCancel} className={`${s.btn} ${s.quiet}`}>Cancel</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function Notice({ text }: { text: string }) {
   if (!text) return null;
   return <div role="status" className={`${s.note} ${text.startsWith("Error") ? s.bad : s.good}`}>{text}</div>;
@@ -128,6 +159,9 @@ export default function AdminPage() {
   const [iTime, setITime]       = useState("");
   const [iLoc,  setILoc]        = useState("");
   const [iNotes,setINotes]      = useState("");
+
+  // status picked from the list, waiting for "email them too?"
+  const [asking, setAsking]     = useState<{ app: Application; status: AppStatus } | null>(null);
 
   // email composer
   const [eType,   setEType]     = useState<"approved"|"rejected"|"custom">("custom");
@@ -192,6 +226,11 @@ export default function AdminPage() {
     if (viewApp?.id === app.id) setViewApp({ ...viewApp, status });
   };
 
+  const pickStatus = (app: Application, status: AppStatus) => {
+    const worthTelling = status === "approved" || status === "rejected" || (status === "interview" && !app.interview_date);
+    if (worthTelling) setAsking({ app, status }); else updateStatus(app, status);
+  };
+
   const saveNotes = async (app: Application, notes: string) => {
     await fetch(`/api/applications/${app.id}`, { method:"PATCH", headers:{"Content-Type":"application/json","x-admin-token":pw}, body:JSON.stringify({ notes }) });
   };
@@ -204,22 +243,28 @@ export default function AdminPage() {
   };
 
   // ── Send interview invite ─────────────────────────────────────────────────
+  const hasInvite  = !!viewApp?.interview_date;
+  const sameInvite = hasInvite && iDate === viewApp?.interview_date && iTime === viewApp?.interview_time && iLoc.trim() === viewApp?.interview_location;
+
+  const openInterview = (app: Application) => {
+    setViewApp(app);
+    setIDate(app.interview_date ?? ""); setITime(app.interview_time ?? "");
+    setILoc(app.interview_location ?? ""); setINotes("");
+    openPanel("interview");
+  };
+
   const sendInterview = async () => {
-    if (!viewApp) return;
+    if (!viewApp || emailSending || sameInvite) return;
+    if (hasInvite && !confirm(`${viewApp.name} already has an invite for ${fmtDate(viewApp.interview_date!)} at ${viewApp.interview_time}. Email them the new details?`)) return;
     setES(true); setED("");
-    // Save dates to record
-    await fetch(`/api/applications/${viewApp.id}`, {
-      method:"PATCH", headers:{"Content-Type":"application/json","x-admin-token":pw},
-      body:JSON.stringify({ status:"interview", interviewDate:iDate, interviewTime:iTime, interviewLocation:iLoc }),
-    });
-    const res = await sendEmail({
-      type:"interview", to:viewApp.email, name:viewApp.name, jobTitle:viewApp.job_title,
-      date:iDate, time:iTime, location:iLoc, notes:iNotes,
-    }, pw);
-    setES(false);
+    const res = await fetch(`/api/applications/${viewApp.id}/interview`, {
+      method:"POST", headers:{"Content-Type":"application/json","x-admin-token":pw},
+      body:JSON.stringify({ date:iDate, time:iTime, location:iLoc, notes:iNotes }),
+    }).then(r => r.json()).catch(() => ({ error:"No connection. Refresh to check whether it was sent before trying again." }));
+    if (res.success) setViewApp({ ...viewApp, status:"interview", interview_date:iDate, interview_time:iTime, interview_location:iLoc.trim() });
     setED(res.success ? "Interview invite sent!" : `Error: ${res.error}`);
+    setES(false);
     await loadApps();
-    setViewApp({ ...viewApp, status:"interview", interview_date:iDate, interview_time:iTime, interview_location:iLoc });
   };
 
   // ── Send email ────────────────────────────────────────────────────────────
@@ -269,7 +314,7 @@ export default function AdminPage() {
   const closeApp   = () => { setViewApp(null); setPanel(null); };
   const openPanel  = (p: "interview" | "email") => { setPanel(p); setED(""); };
   const openEmail  = (t: "approved" | "rejected" | "custom") => { setEType(t); setESubject(""); setEMsg(""); openPanel("email"); };
-  const logOut     = () => { setAuthed(false); setPw(""); closeApp(); closeJobPanel(); };
+  const logOut     = () => { setAuthed(false); setPw(""); setAsking(null); closeApp(); closeJobPanel(); };
   const req        = <span className={s.req}>*</span>;
 
   // ── Password gate ─────────────────────────────────────────────────────────
@@ -397,7 +442,7 @@ export default function AdminPage() {
                           <td>{fmtDate(app.submitted_at)}</td>
                           <td>
                             <select value={app.status} aria-label={`Status for ${app.name}`} className={`${s.status} ${s[app.status]}`}
-                              onChange={e => updateStatus(app, e.target.value as AppStatus)}>
+                              onChange={e => pickStatus(app, e.target.value as AppStatus)}>
                               {STATUSES.map(v => <option key={v} value={v}>{cap(v)}</option>)}
                             </select>
                           </td>
@@ -417,6 +462,17 @@ export default function AdminPage() {
           )}
         </div>
       </main>
+
+      {/* ══ EMAIL THEM TOO? ══ */}
+      {asking && (
+        <AskToEmail app={asking.app} status={asking.status} onCancel={() => setAsking(null)}
+          onLabelOnly={() => { updateStatus(asking.app, asking.status); setAsking(null); }}
+          onEmail={() => {
+            if (asking.status === "interview") openInterview(asking.app);
+            else { setViewApp(asking.app); openEmail(asking.status as "approved" | "rejected"); }
+            setAsking(null);
+          }} />
+      )}
 
       {/* ══ ADD / EDIT JOB ══ */}
       {(creating || editing) && (
@@ -499,7 +555,7 @@ export default function AdminPage() {
             </label>
           </div>
           <div className={s.panelFoot}>
-            <button onClick={() => openPanel("interview")} className={`${s.btn} ${s.primary}`}>Schedule interview</button>
+            <button onClick={() => openInterview(viewApp)} className={`${s.btn} ${s.primary}`}>{hasInvite ? "Change interview" : "Schedule interview"}</button>
             <button onClick={() => openEmail("approved")} className={s.btn}>Approve</button>
             <button onClick={() => openEmail("rejected")} className={s.btn}>Reject</button>
             <button onClick={() => openEmail("custom")} className={s.btn}>Email</button>
@@ -526,12 +582,16 @@ export default function AdminPage() {
 
       {/* ══ SCHEDULE INTERVIEW ══ */}
       {viewApp && panel === "interview" && (
-        <SidePanel title="Schedule interview" onClose={closeApp} onBack={() => setPanel("detail")}>
+        <SidePanel title={hasInvite ? "Change interview" : "Schedule interview"} onClose={closeApp} onBack={() => setPanel("detail")}>
           <div className={s.panelBody}>
-            <div className={s.note}>Invite goes to <strong>{viewApp.name}</strong> at {viewApp.email}</div>
+            <div className={s.note}>
+              {hasInvite
+                ? <><strong>{viewApp.name}</strong> has already been invited for <strong>{fmtDate(viewApp.interview_date!)} at {viewApp.interview_time}</strong>. To send a new invite, change the date, time or place.</>
+                : <>Invite goes to <strong>{viewApp.name}</strong> at {viewApp.email}</>}
+            </div>
             <div className={s.two}>
               <label className={s.field}><span>Date {req}</span>
-                <input type="date" className={s.input} value={iDate} onChange={e => setIDate(e.target.value)} required />
+                <input type="date" min={new Date().toLocaleDateString("sv-SE")} className={s.input} value={iDate} onChange={e => setIDate(e.target.value)} required />
               </label>
               <label className={s.field}><span>Time {req}</span>
                 <input type="time" className={s.input} value={iTime} onChange={e => setITime(e.target.value)} required />
@@ -546,8 +606,8 @@ export default function AdminPage() {
             <Notice text={emailDone} />
           </div>
           <div className={s.panelFoot}>
-            <button disabled={emailSending || !iDate || !iTime || !iLoc} onClick={sendInterview} className={`${s.btn} ${s.primary}`}>
-              {emailSending ? "Sending…" : "Send invite"}
+            <button disabled={emailSending || sameInvite || !iDate || !iTime || !iLoc.trim()} onClick={sendInterview} className={`${s.btn} ${s.primary}`}>
+              {emailSending ? "Sending…" : sameInvite ? "Invite sent" : hasInvite ? "Send new invite" : "Send invite"}
             </button>
             <button onClick={() => setPanel("detail")} className={s.btn}>Cancel</button>
           </div>

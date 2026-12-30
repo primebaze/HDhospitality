@@ -3,7 +3,6 @@ import { sendEmail, FROM, ADMIN } from "@/lib/resend";
 import { requireAdmin } from "@/lib/adminAuth";
 import { rateLimit, getIp } from "@/lib/rateLimit";
 import {
-  interviewInvite,
   applicationApproved,
   applicationRejected,
   customEmail,
@@ -36,18 +35,6 @@ export async function POST(req: NextRequest) {
   let html    = "";
 
   switch (type) {
-    case "interview": {
-      const date     = String(body.date     ?? "").trim().slice(0, 100);
-      const time     = String(body.time     ?? "").trim().slice(0, 50);
-      const location = String(body.location ?? "").trim().slice(0, 300);
-      const notes    = String(body.notes    ?? "").trim().slice(0, 1000);
-      if (!date || !time || !location) {
-        return NextResponse.json({ error: "Missing interview fields" }, { status: 400 });
-      }
-      subject = `Interview Invitation — ${jobTitle}`;
-      html    = interviewInvite(name, jobTitle, date, time, location, notes);
-      break;
-    }
     case "approved": {
       const message = String(body.message ?? "").trim().slice(0, 2000);
       subject = `Your Application — ${jobTitle}`;
