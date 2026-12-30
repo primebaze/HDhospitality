@@ -31,7 +31,7 @@ export default function Nav({ solid = false }: { solid?: boolean }) {
           position: "fixed", top: 0, left: 0, right: 0, zIndex: 100,
           display: "flex", alignItems: "center", justifyContent: "space-between",
           padding: isMobile ? "18px 24px" : "24px 48px",
-          background: active ? "rgba(10,9,7,0.92)" : "transparent",
+          background: solid ? "#14120F" : active ? "rgba(10,9,7,0.92)" : "transparent",
           backdropFilter: active ? "blur(20px)" : "none",
           borderBottom: active ? "1px solid rgba(244,239,228,0.07)" : "1px solid transparent",
           transition: "background 0.4s, border-color 0.4s",

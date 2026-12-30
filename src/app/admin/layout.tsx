@@ -1,18 +1,11 @@
 import type { Metadata } from "next";
-import { Cormorant_Garamond, Inter } from "next/font/google";
+import { Inter } from "next/font/google";
 
-// The admin area keeps its own fonts; the public site uses Montserrat (see app/layout.tsx).
+// The admin area uses Inter; the public site uses Montserrat (see app/layout.tsx).
 const inter = Inter({
   subsets: ["latin"],
   variable: "--font-inter",
-  weight: ["300", "400", "500", "600"],
-});
-
-const cormorant = Cormorant_Garamond({
-  subsets: ["latin"],
-  variable: "--font-cormorant",
-  weight: ["300", "400", "500", "600"],
-  style: ["normal", "italic"],
+  weight: ["400", "500", "600"],
 });
 
 export const metadata: Metadata = {
@@ -22,11 +15,13 @@ export const metadata: Metadata = {
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className={`${inter.variable} ${cormorant.variable}`} style={{ cursor: "auto", fontFamily: "var(--font-inter), sans-serif", fontWeight: 300 }}>
+    <div className={inter.variable}>
+      {/* The public site hides the normal mouse pointer; bring it back here */}
       <style>{`
-        .admin-root, .admin-root * { cursor: auto !important; }
-        .admin-root button, .admin-root a, .admin-root [role="button"] { cursor: pointer !important; }
-        .admin-root input, .admin-root textarea, .admin-root select { cursor: text !important; }
+        body, .admin-root, .admin-root * { cursor: auto !important; }
+        .admin-root button, .admin-root button *, .admin-root a, .admin-root select, .admin-root input[type="checkbox"] { cursor: pointer !important; }
+        .admin-root button:disabled { cursor: not-allowed !important; }
+        .admin-root input:not([type="checkbox"]), .admin-root textarea { cursor: text !important; }
       `}</style>
       <div className="admin-root">{children}</div>
     </div>

@@ -81,7 +81,7 @@ export default function VideoHero() {
           >
             Our Portfolio
           </a>
-          <a href="/contact" style={{
+          <a href="/careers" style={{
             padding: isMobile ? "13px 28px" : "15px 36px",
             border: "1px solid rgba(244,239,228,0.35)", color: "rgba(244,239,228,0.85)",
             textDecoration: "none", fontSize: 11, letterSpacing: "0.2em", textTransform: "uppercase",
@@ -90,23 +90,10 @@ export default function VideoHero() {
             onMouseEnter={e => { const el = e.currentTarget as HTMLElement; el.style.borderColor = "var(--rust)"; el.style.color = "var(--rust)"; }}
             onMouseLeave={e => { const el = e.currentTarget as HTMLElement; el.style.borderColor = "rgba(244,239,228,0.35)"; el.style.color = "rgba(244,239,228,0.85)"; }}
           >
-            Partner With Us
+            Careers
           </a>
         </motion.div>
       </div>
-
-      {/* Scroll indicator */}
-      <motion.div
-        initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.4 }}
-        style={{
-          position: "absolute", bottom: isMobile ? 28 : 36, right: isMobile ? 24 : 60,
-          display: "flex", alignItems: "center", gap: 12,
-          fontSize: 10, letterSpacing: "0.3em", textTransform: "uppercase",
-          color: "rgba(244,239,228,0.8)", zIndex: 1,
-        }}
-      >
-        Scroll <div className="tick" style={{ width: 1, height: 32, background: "rgba(244,239,228,0.2)" }} />
-      </motion.div>
     </section>
   );
 }

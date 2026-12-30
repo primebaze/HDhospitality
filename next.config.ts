@@ -17,7 +17,8 @@ const securityHeaders = [
       "script-src 'self' 'unsafe-inline' 'unsafe-eval'",  // unsafe-eval needed by Next.js dev; tighten in prod if needed
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
       "font-src 'self' https://fonts.gstatic.com data:",
-      "img-src 'self' data: https:",
+      "img-src 'self' data: blob: https:",
+      "frame-src 'self' blob:",  // blob: lets the admin show a CV it has already fetched
       "connect-src 'self' https://*.supabase.co",
       "frame-ancestors 'none'",
     ].join("; "),

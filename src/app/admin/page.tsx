@@ -1,8 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useIsMobile } from "@/hooks/useIsMobile";
 import type { Job } from "@/app/api/jobs/route";
+import s from "./admin.module.css";
 
 // Password is never stored client-side — validated server-side via /api/admin/verify
 
@@ -31,19 +31,12 @@ type Application = {
   submitted_at: string;
 };
 
-const STATUS_COLORS: Record<AppStatus, { bg: string; color: string }> = {
-  pending:   { bg:"rgba(200,160,40,0.12)",  color:"#a07a00" },
-  reviewed:  { bg:"rgba(40,120,200,0.12)",  color:"#1a6ab5" },
-  interview: { bg:"rgba(120,60,200,0.12)",  color:"#7030c0" },
-  approved:  { bg:"rgba(40,160,80,0.12)",   color:"#1a7a40" },
-  rejected:  { bg:"rgba(196,83,58,0.12)",   color:"#b03020" },
-};
+const STATUSES: AppStatus[] = ["pending", "reviewed", "interview", "approved", "rejected"];
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-const S = {
-  label: { display:"block" as const, fontSize:10, letterSpacing:"0.25em", textTransform:"uppercase" as const, color:"var(--muted)", marginBottom:6 },
-  input: { width:"100%", padding:"11px 14px", border:"1px solid var(--border-strong)", fontSize:13, color:"var(--ink)", outline:"none", background:"transparent" },
-  panelInput: { width:"100%", padding:"11px 14px", border:"1px solid rgba(244,239,228,0.15)", fontSize:13, color:"#F4EFE4", outline:"none", background:"rgba(255,255,255,0.06)", fontFamily:"var(--font-inter)" },
-};
+// CV types a browser can show; Word files can only be downloaded
+const VIEWABLE: Record<string, string> = { pdf: "application/pdf", jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png" };
+const viewableType = (filename: string) => VIEWABLE[filename.split(".").pop()?.toLowerCase() ?? ""];
 
 function sendEmail(payload: Record<string, string>, token: string) {
   return fetch("/api/email", {
@@ -53,8 +46,60 @@ function sendEmail(payload: Record<string, string>, token: string) {
   }).then(r => r.json());
 }
 
+const ICONS = {
+  jobs:   <><rect x="3" y="7" width="18" height="13" rx="2" /><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 12.5h18" /></>,
+  people: <><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14a6.5 6.5 0 0 1 3.5 6" /></>,
+  open:   <path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4" />,
+  file:   <><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5M9 13h6M9 17h4" /></>,
+  logout: <path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h10" />,
+  plus:   <path d="M12 5v14M5 12h14" />,
+  close:  <path d="M6 6l12 12M18 6L6 18" />,
+  back:   <path d="M15 5l-7 7 7 7" />,
+  down:   <path d="M12 4v11M7 11l5 5 5-5M5 20h14" />,
+};
+
+function Icon({ name }: { name: keyof typeof ICONS }) {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {ICONS[name]}
+    </svg>
+  );
+}
+
+function SidePanel({ title, sub, wide, onClose, onBack, children }: {
+  title: string; sub?: string; wide?: boolean; onClose: () => void; onBack?: () => void; children: React.ReactNode;
+}) {
+  const leave = onBack ?? onClose;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") leave(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [leave]);
+
+  return (
+    <div className={s.overlay}>
+      <div className={s.scrim} onClick={leave} />
+      <div className={`${s.panel} ${wide ? s.wide : ""}`} role="dialog" aria-modal="true" aria-label={title}>
+        <div className={s.panelHead}>
+          {onBack && <button type="button" className={s.iconBtn} onClick={onBack} aria-label="Back"><Icon name="back" /></button>}
+          <div>
+            <h2>{title}</h2>
+            {sub && <div className={s.small}>{sub}</div>}
+          </div>
+          <button type="button" className={s.iconBtn} onClick={onClose} aria-label="Close"><Icon name="close" /></button>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function Notice({ text }: { text: string }) {
+  if (!text) return null;
+  return <div role="status" className={`${s.note} ${text.startsWith("Error") ? s.bad : s.good}`}>{text}</div>;
+}
+
 export default function AdminPage() {
-  const isMobile = useIsMobile();
   const [authed, setAuthed]     = useState(false);
   const [pw, setPw]             = useState("");
   const [pwError, setPwError]   = useState(false);
@@ -72,9 +117,11 @@ export default function AdminPage() {
   const [apps, setApps]         = useState<Application[]>([]);
   const [loadingApps, setLA]    = useState(false);
   const [viewApp, setViewApp]   = useState<Application | null>(null);
-  const [panel, setPanel]       = useState<"detail"|"interview"|"email"|null>(null);
+  const [panel, setPanel]       = useState<"detail"|"interview"|"email"|"cv"|null>(null);
   const [emailSending, setES]   = useState(false);
   const [emailDone, setED]      = useState("");
+  const [cvError, setCvError]   = useState("");
+  const [cvUrl, setCvUrl]       = useState("");
 
   // interview form
   const [iDate, setIDate]       = useState("");
@@ -106,8 +153,6 @@ export default function AdminPage() {
     setLA(false);
   };
 
-  useEffect(() => { if (!authed) return; loadJobs(); loadApps(); }, [authed]);
-
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     const res = await fetch("/api/admin/verify", {
@@ -115,7 +160,7 @@ export default function AdminPage() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ password: pw }),
     });
-    if (res.ok) { setAuthed(true); setPwError(false); }
+    if (res.ok) { setAuthed(true); setPwError(false); loadJobs(); loadApps(); }
     else setPwError(true);
   };
 
@@ -191,13 +236,27 @@ export default function AdminPage() {
     setED(res.success ? "Email sent!" : `Error: ${res.error}`);
   };
 
-  const downloadCv = async (filename: string) => {
+  const fetchCv = async (filename: string) => {
     const res = await fetch(`/api/uploads/${encodeURIComponent(filename)}`, {
       headers: { "x-admin-token": pw },
       redirect: "follow",
     });
-    if (!res.ok) return;
-    const blob = await res.blob();
+    return res.ok ? res.blob() : null;
+  };
+
+  const viewCv = async (filename: string) => {
+    setCvError("");
+    const blob = await fetchCv(filename).catch(() => null);
+    if (!blob) { setCvError("The CV could not be opened. Please try again."); return; }
+    setCvUrl(URL.createObjectURL(new Blob([blob], { type: viewableType(filename) })));
+    setPanel("cv");
+  };
+  const closeCv = () => { URL.revokeObjectURL(cvUrl); setCvUrl(""); };
+
+  const downloadCv = async (filename: string) => {
+    setCvError("");
+    const blob = await fetchCv(filename).catch(() => null);
+    if (!blob) { setCvError("The CV could not be downloaded. Please try again."); return; }
     const url  = URL.createObjectURL(blob);
     const a    = document.createElement("a");
     a.href = url; a.download = filename; a.click();
@@ -207,100 +266,89 @@ export default function AdminPage() {
 
   const filteredApps = statusFilter === "all" ? apps : apps.filter(a => a.status === statusFilter);
 
-  // ── Render helpers ────────────────────────────────────────────────────────
-  const StatusBadge = ({ s }: { s: AppStatus }) => (
-    <span style={{ padding:"3px 10px", borderRadius:100, fontSize:11, fontWeight:500, ...STATUS_COLORS[s] }}>
-      {s.charAt(0).toUpperCase() + s.slice(1)}
-    </span>
-  );
+  const closeApp   = () => { setViewApp(null); setPanel(null); };
+  const openPanel  = (p: "interview" | "email") => { setPanel(p); setED(""); };
+  const openEmail  = (t: "approved" | "rejected" | "custom") => { setEType(t); setESubject(""); setEMsg(""); openPanel("email"); };
+  const logOut     = () => { setAuthed(false); setPw(""); closeApp(); closeJobPanel(); };
+  const req        = <span className={s.req}>*</span>;
 
   // ── Password gate ─────────────────────────────────────────────────────────
   if (!authed) return (
-    <div style={{ minHeight:"100svh", background:"var(--ink)", display:"flex", alignItems:"center", justifyContent:"center", padding:24 }}>
-      <form onSubmit={handleLogin} style={{ display:"flex", flexDirection:"column", gap:16, width:"100%", maxWidth:360 }}>
-        <span style={{ fontFamily:"var(--font-cormorant)", fontSize:22, fontWeight:300, color:"var(--cream)", marginBottom:8 }}>Admin Access</span>
-        <input type="password" placeholder="Password" value={pw} onChange={e => setPw(e.target.value)} autoFocus
-          style={{ padding:"13px 16px", background:"transparent", border:`1px solid ${pwError?"var(--rust)":"rgba(244,239,228,0.2)"}`, color:"var(--cream)", fontSize:14, outline:"none" }} />
-        {pwError && <span style={{ fontSize:12, color:"var(--rust)" }}>Incorrect password</span>}
-        <button type="submit" style={{ padding:"13px", background:"var(--rust)", color:"var(--cream)", border:"none", fontSize:11, letterSpacing:"0.18em", textTransform:"uppercase", cursor:"pointer" }}>Enter</button>
-        <Link href="/" style={{ fontSize:11, color:"rgba(244,239,228,0.3)", textDecoration:"none", textAlign:"center", letterSpacing:"0.1em" }}>← Back to site</Link>
+    <main className={`${s.app} ${s.login}`}>
+      <form onSubmit={handleLogin} className={s.loginCard}>
+        <div className={s.brand}><span className={s.mark}>HD</span>HD Restaurant Group</div>
+        <div>
+          <h1>Sign in to admin</h1>
+          <p className={s.sub}>Manage job openings and applications.</p>
+        </div>
+        <label className={s.field}>Password
+          <input type="password" className={s.input} value={pw} onChange={e => { setPw(e.target.value); setPwError(false); }}
+            autoComplete="current-password" autoFocus aria-invalid={pwError} />
+          {pwError && <span role="alert" className={s.error}>That password isn&apos;t right. Please try again.</span>}
+        </label>
+        <button type="submit" className={`${s.btn} ${s.primary}`}>Sign in</button>
+        <Link href="/" className={s.backLink}>Back to website</Link>
       </form>
-    </div>
+    </main>
   );
 
   // ── Admin shell ───────────────────────────────────────────────────────────
   return (
-    <div style={{ minHeight:"100svh", background:"#F7F4EE", fontFamily:"var(--font-inter),sans-serif" }}>
-
-      {/* Top bar */}
-      <div style={{ background:"var(--ink)", padding: isMobile ? "14px 16px" : "16px 32px", display:"flex", alignItems:"center", justifyContent:"space-between" }}>
-        <span style={{ fontFamily:"var(--font-cormorant)", fontSize: isMobile ? 15 : 18, fontWeight:500, letterSpacing:"0.08em", color:"var(--cream)", textTransform:"uppercase" }}>
-          {isMobile ? "HD Admin" : "HD Restaurant Group — Admin"}
-        </span>
-        <div style={{ display:"flex", gap:16, alignItems:"center" }}>
-          {!isMobile && <Link href="/careers" target="_blank" style={{ fontSize:11, color:"rgba(244,239,228,0.4)", textDecoration:"none", letterSpacing:"0.1em" }}>View Careers ↗</Link>}
-          <button onClick={() => setAuthed(false)} style={{ fontSize:11, color:"rgba(244,239,228,0.4)", background:"none", border:"none", cursor:"pointer", letterSpacing:"0.1em" }}>Log out</button>
-        </div>
-      </div>
-
-      {/* Tabs */}
-      <div style={{ background:"var(--ink)", borderTop:"1px solid rgba(244,239,228,0.08)", display:"flex", padding: isMobile ? "0 16px" : "0 32px" }}>
-        {(["jobs","applications"] as const).map(t => (
-          <button key={t} onClick={() => setTab(t)} style={{
-            padding:"12px 0", marginRight: isMobile ? 20 : 32, background:"none", border:"none", cursor:"pointer",
-            fontSize:11, letterSpacing:"0.15em", textTransform:"uppercase",
-            color: tab===t ? "var(--cream)" : "rgba(244,239,228,0.3)",
-            borderBottom: tab===t ? "1px solid var(--rust)" : "1px solid transparent",
-            transition:"color 0.2s", whiteSpace:"nowrap",
-          }}>
-            {t==="jobs" ? `Jobs (${jobs.length})` : `Applications (${apps.length})`}
+    <div className={`${s.app} ${s.shell}`}>
+      <aside className={s.sidebar}>
+        <div className={s.brand}><span className={s.mark}>HD</span>HD Admin</div>
+        <nav className={`${s.nav} ${s.navMain}`} aria-label="Admin">
+          <button className={s.navItem} aria-current={tab === "jobs" ? "page" : undefined} onClick={() => setTab("jobs")}>
+            <Icon name="jobs" />Jobs<span className={s.count}>{jobs.length}</span>
           </button>
-        ))}
-      </div>
+          <button className={s.navItem} aria-current={tab === "applications" ? "page" : undefined} onClick={() => setTab("applications")}>
+            <Icon name="people" />Applications<span className={s.count}>{apps.length}</span>
+          </button>
+        </nav>
+        <div className={`${s.nav} ${s.navEnd}`}>
+          <Link href="/careers" target="_blank" className={s.navItem}><Icon name="open" />View careers page</Link>
+          <button className={s.navItem} onClick={logOut}><Icon name="logout" />Log out</button>
+        </div>
+      </aside>
 
-      <div style={{ maxWidth:1200, margin:"0 auto", padding: isMobile ? "24px 16px" : "48px 32px" }}>
+      <main className={s.main}>
+        <div className={s.inner}>
 
-        {/* ══ JOBS TAB ══════════════════════════════════════════════════════ */}
-        {tab === "jobs" && (
-          <>
-            <div style={{ display:"flex", alignItems: isMobile ? "flex-start" : "center", flexDirection: isMobile ? "column" : "row", justifyContent:"space-between", gap:16, marginBottom:24 }}>
-              <div>
-                <h1 style={{ fontSize:20, fontWeight:500, color:"var(--ink)", marginBottom:4 }}>Job Openings</h1>
-                <p style={{ fontSize:13, color:"var(--muted)" }}>{jobs.length} total · {jobs.filter(j=>j.active).length} active</p>
+          {/* ══ JOBS ══ */}
+          {tab === "jobs" && (
+            <>
+              <div className={s.pageHead}>
+                <div>
+                  <h1>Jobs</h1>
+                  <p className={s.sub}>{jobs.filter(j => j.active).length} live on the careers page, {jobs.filter(j => !j.active).length} hidden</p>
+                </div>
+                <button onClick={openCreate} className={`${s.btn} ${s.primary}`}><Icon name="plus" />Add job</button>
               </div>
-              <button onClick={openCreate} style={{ padding:"11px 24px", background:"var(--ink)", color:"var(--cream)", border:"none", fontSize:11, letterSpacing:"0.16em", textTransform:"uppercase", cursor:"pointer", whiteSpace:"nowrap" }}
-                onMouseEnter={e=>(e.currentTarget as HTMLElement).style.background="var(--rust)"}
-                onMouseLeave={e=>(e.currentTarget as HTMLElement).style.background="var(--ink)"}
-              >+ Add Opening</button>
-            </div>
 
-            {loadingJobs ? <p style={{ color:"var(--muted)", fontSize:14 }}>Loading…</p> : (
-              <div style={{ background:"#fff", border:"1px solid var(--border)", overflowX:"auto" }}>
-                {jobs.length===0 ? <p style={{ padding:32, fontSize:14, color:"var(--muted)", textAlign:"center" }}>No openings yet.</p> : (
-                  <table style={{ width:"100%", borderCollapse:"collapse", fontSize:13, minWidth: isMobile ? 520 : "unset" }}>
-                    <thead>
-                      <tr style={{ background:"#F7F4EE", borderBottom:"1px solid var(--border)" }}>
-                        {["Title","Department","Location","Type","Status","Actions"].map(h=>(
-                          <th key={h} style={{ padding:"12px 16px", textAlign:"left", fontSize:10, letterSpacing:"0.2em", textTransform:"uppercase", color:"var(--muted)", fontWeight:500, whiteSpace:"nowrap" }}>{h}</th>
-                        ))}
-                      </tr>
-                    </thead>
+              <div className={s.card}>
+                {jobs.length === 0 ? (
+                  <div className={s.empty}>
+                    {loadingJobs ? "Loading…" : <><strong>No jobs yet</strong>Add a job and it will show on the careers page.</>}
+                  </div>
+                ) : (
+                  <table className={s.table}>
+                    <thead><tr><th>Job title</th><th>Department</th><th>Location</th><th>Type</th><th>Status</th><th aria-label="Actions" /></tr></thead>
                     <tbody>
-                      {jobs.map((job,i)=>(
-                        <tr key={job.id} style={{ borderBottom:i<jobs.length-1?"1px solid var(--border)":"none", background:"#fff" }}>
-                          <td style={{ padding:"14px 16px", fontWeight:500, color:"var(--ink)", whiteSpace:"nowrap" }}>{job.title}</td>
-                          <td style={{ padding:"14px 16px", color:"var(--muted)", whiteSpace:"nowrap" }}>{job.department}</td>
-                          <td style={{ padding:"14px 16px", color:"var(--muted)", whiteSpace:"nowrap" }}>{job.location}</td>
-                          <td style={{ padding:"14px 16px", color:"var(--muted)", whiteSpace:"nowrap" }}>{job.type}</td>
-                          <td style={{ padding:"14px 16px" }}>
-                            <button onClick={()=>toggleActive(job)} style={{ padding:"4px 12px", border:"none", borderRadius:100, fontSize:11, cursor:"pointer", background:job.active?"rgba(196,83,58,0.1)":"rgba(15,14,13,0.07)", color:job.active?"var(--rust)":"var(--muted)", fontWeight:500, whiteSpace:"nowrap" }}>
-                              {job.active?"Active":"Hidden"}
+                      {jobs.map(job => (
+                        <tr key={job.id}>
+                          <td className={s.lead}>{job.title}</td>
+                          <td>{job.department}</td>
+                          <td>{job.location}</td>
+                          <td>{job.type}</td>
+                          <td>
+                            <button role="switch" aria-checked={job.active} aria-label={`Show ${job.title} on the careers page`} className={s.switch} onClick={() => toggleActive(job)}>
+                              <span className={s.track} />{job.active ? "Live" : "Hidden"}
                             </button>
                           </td>
-                          <td style={{ padding:"14px 16px" }}>
-                            <div style={{ display:"flex", gap:12 }}>
-                              <button onClick={()=>openEdit(job)} style={{ fontSize:12, color:"var(--ink)", background:"none", border:"none", cursor:"pointer", textDecoration:"underline" }}>Edit</button>
-                              <button onClick={()=>delJob(job)} style={{ fontSize:12, color:"var(--rust)", background:"none", border:"none", cursor:"pointer", textDecoration:"underline" }}>Delete</button>
+                          <td className={s.last}>
+                            <div className={s.actions}>
+                              <button onClick={() => openEdit(job)} className={`${s.btn} ${s.quiet}`}>Edit</button>
+                              <button onClick={() => delJob(job)} className={`${s.btn} ${s.quiet} ${s.danger}`}>Delete</button>
                             </div>
                           </td>
                         </tr>
@@ -309,323 +357,230 @@ export default function AdminPage() {
                   </table>
                 )}
               </div>
-            )}
-          </>
-        )}
+            </>
+          )}
 
-        {/* ══ APPLICATIONS TAB ══════════════════════════════════════════════ */}
-        {tab === "applications" && (
-          <>
-            <div style={{ display:"flex", alignItems: isMobile ? "flex-start" : "center", flexDirection: isMobile ? "column" : "row", justifyContent:"space-between", gap:16, marginBottom:20 }}>
-              <div>
-                <h1 style={{ fontSize:20, fontWeight:500, color:"var(--ink)", marginBottom:4 }}>Applications</h1>
-                <p style={{ fontSize:13, color:"var(--muted)" }}>{apps.length} total · {apps.filter(a=>a.status==="pending").length} pending</p>
-              </div>
-              <button onClick={loadApps} style={{ padding:"9px 20px", background:"transparent", color:"var(--ink)", border:"1px solid var(--border-strong)", fontSize:11, letterSpacing:"0.16em", textTransform:"uppercase", cursor:"pointer", whiteSpace:"nowrap" }}>Refresh</button>
-            </div>
-
-            {/* Status filter pills */}
-            <div style={{ display:"flex", gap:8, marginBottom:24, flexWrap:"wrap" }}>
-              {(["all","pending","reviewed","interview","approved","rejected"] as const).map(s=>(
-                <button key={s} onClick={()=>setStatusFilter(s)} style={{
-                  padding:"5px 14px", borderRadius:100, border:"1px solid", fontSize:11, cursor:"pointer", letterSpacing:"0.06em",
-                  background: statusFilter===s ? "var(--ink)" : "transparent",
-                  color:      statusFilter===s ? "var(--cream)" : "var(--muted)",
-                  borderColor:statusFilter===s ? "var(--ink)"   : "var(--border-strong)",
-                }}>
-                  {s==="all" ? `All (${apps.length})` : `${s.charAt(0).toUpperCase()+s.slice(1)} (${apps.filter(a=>a.status===s).length})`}
-                </button>
-              ))}
-            </div>
-
-            {loadingApps ? <p style={{ color:"var(--muted)", fontSize:14 }}>Loading…</p> : (
-              <div style={{ background:"#fff", border:"1px solid var(--border)", overflowX:"auto" }}>
-                {filteredApps.length===0 ? <p style={{ padding:32, fontSize:14, color:"var(--muted)", textAlign:"center" }}>No applications.</p> : (
-                  <table style={{ width:"100%", borderCollapse:"collapse", fontSize:13, minWidth: isMobile ? 560 : "unset" }}>
-                    <thead>
-                      <tr style={{ background:"#F7F4EE", borderBottom:"1px solid var(--border)" }}>
-                        {["Applicant","Role","Date","Status","Actions"].map(h=>(
-                          <th key={h} style={{ padding:"12px 16px", textAlign:"left", fontSize:10, letterSpacing:"0.2em", textTransform:"uppercase", color:"var(--muted)", fontWeight:500, whiteSpace:"nowrap" }}>{h}</th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {filteredApps.map((app,i)=>(
-                        <tr key={app.id} style={{ borderBottom:i<filteredApps.length-1?"1px solid var(--border)":"none", background:"#fff" }}>
-                          <td style={{ padding:"14px 16px" }}>
-                            <div style={{ fontWeight:500, color:"var(--ink)", whiteSpace:"nowrap" }}>{app.name}</div>
-                            <div style={{ fontSize:11, color:"var(--muted)", marginTop:2 }}>{app.email}</div>
-                          </td>
-                          <td style={{ padding:"14px 16px", color:"var(--muted)", whiteSpace:"nowrap" }}>{app.job_title}</td>
-                          <td style={{ padding:"14px 16px", color:"var(--muted)", whiteSpace:"nowrap" }}>{fmtDate(app.submitted_at)}</td>
-                          <td style={{ padding:"14px 16px" }}>
-                            <select value={app.status} onChange={e=>updateStatus(app, e.target.value as AppStatus)}
-                              style={{ padding:"4px 8px", border:"1px solid var(--border)", fontSize:11, background:"transparent", color:"var(--ink)", cursor:"pointer", outline:"none" }}>
-                              {(["pending","reviewed","interview","approved","rejected"] as AppStatus[]).map(s=>(
-                                <option key={s} value={s}>{s.charAt(0).toUpperCase()+s.slice(1)}</option>
-                              ))}
-                            </select>
-                          </td>
-                          <td style={{ padding:"14px 16px" }}>
-                            <div style={{ display:"flex", gap:10 }}>
-                              <button onClick={()=>{ setViewApp(app); setPanel("detail"); setED(""); }} style={{ fontSize:12, color:"var(--ink)", background:"none", border:"none", cursor:"pointer", textDecoration:"underline" }}>View</button>
-                              <button onClick={()=>delApp(app)} style={{ fontSize:12, color:"var(--rust)", background:"none", border:"none", cursor:"pointer", textDecoration:"underline" }}>Delete</button>
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                )}
-              </div>
-            )}
-          </>
-        )}
-      </div>
-
-      {/* ══ JOB SLIDE-OVER ═══════════════════════════════════════════════════ */}
-      {(creating||editing) && (
-        <div style={{ position:"fixed", inset:0, zIndex:200, display:"flex" }}>
-          <div onClick={closeJobPanel} style={{ flex:1, background:"rgba(0,0,0,0.4)" }} />
-          <div style={{ width:"min(480px,100vw)", background:"#fff", padding:"40px 32px", overflowY:"auto", display:"flex", flexDirection:"column", gap:24 }}>
-            <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:8 }}>
-              <h2 style={{ fontSize:18, fontWeight:500, color:"var(--ink)" }}>{editing?"Edit Opening":"New Opening"}</h2>
-              <button onClick={closeJobPanel} style={{ background:"none", border:"none", fontSize:20, cursor:"pointer", color:"var(--muted)" }}>×</button>
-            </div>
-            <form onSubmit={saveJob} style={{ display:"flex", flexDirection:"column", gap:18 }}>
-              {(["title","department","location"] as const).map(f=>(
-                <div key={f}>
-                  <label style={S.label}>{f}</label>
-                  <input required value={form[f]} onChange={e=>setForm(p=>({...p,[f]:e.target.value}))} style={S.input}
-                    onFocus={e=>(e.target.style.borderColor="var(--rust)")}
-                    onBlur={e=>(e.target.style.borderColor="var(--border-strong)")} />
+          {/* ══ APPLICATIONS ══ */}
+          {tab === "applications" && (
+            <>
+              <div className={s.pageHead}>
+                <div>
+                  <h1>Applications</h1>
+                  <p className={s.sub}>{apps.filter(a => a.status === "pending").length} waiting for review</p>
                 </div>
-              ))}
-              <div>
-                <label style={S.label}>Type</label>
-                <select value={form.type} onChange={e=>setForm(p=>({...p,type:e.target.value}))} style={{ ...S.input, fontFamily:"var(--font-inter)" }}>
-                  {["Full-time","Part-time","Contract","Internship"].map(t=><option key={t}>{t}</option>)}
-                </select>
+                <button onClick={loadApps} disabled={loadingApps} className={s.btn}>{loadingApps ? "Refreshing…" : "Refresh"}</button>
               </div>
-              <div>
-                <label style={S.label}>Description</label>
-                <textarea required rows={5} value={form.description} onChange={e=>setForm(p=>({...p,description:e.target.value}))}
-                  style={{ ...S.input, resize:"vertical", fontFamily:"var(--font-inter)" }}
-                  onFocus={e=>(e.target.style.borderColor="var(--rust)")}
-                  onBlur={e=>(e.target.style.borderColor="var(--border-strong)")} />
-              </div>
-              <label style={{ display:"flex", alignItems:"center", gap:10, fontSize:13, color:"var(--ink)", cursor:"pointer" }}>
-                <input type="checkbox" checked={form.active} onChange={e=>setForm(p=>({...p,active:e.target.checked}))} />
-                Visible on careers page
-              </label>
-              <div style={{ display:"flex", gap:12, paddingTop:8 }}>
-                <button type="submit" disabled={saving} style={{ flex:1, padding:"13px", background:"var(--ink)", color:"var(--cream)", border:"none", fontSize:11, letterSpacing:"0.16em", textTransform:"uppercase", cursor:"pointer", opacity:saving?0.7:1 }}>
-                  {saving?"Saving…":editing?"Save Changes":"Create Opening"}
-                </button>
-                <button type="button" onClick={closeJobPanel} style={{ padding:"13px 20px", background:"transparent", color:"var(--muted)", border:"1px solid var(--border-strong)", fontSize:11, cursor:"pointer" }}>Cancel</button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
 
-      {/* ══ APPLICATION DETAIL PANEL ══════════════════════════════════════════ */}
-      {viewApp && panel === "detail" && (
-        <div style={{ position:"fixed", inset:0, zIndex:200, display:"flex" }}>
-          <div onClick={()=>{ setViewApp(null); setPanel(null); }} style={{ flex:1, background:"rgba(0,0,0,0.5)" }} />
-          <div style={{ width:"min(640px,100vw)", background:"#1A1917", padding:"0", overflowY:"auto", display:"flex", flexDirection:"column" }}>
-
-            {/* Panel header */}
-            <div style={{ padding:"28px 32px", borderBottom:"1px solid rgba(244,239,228,0.08)", display:"flex", alignItems:"center", justifyContent:"space-between" }}>
-              <div>
-                <div style={{ fontSize:12, color:"rgba(244,239,228,0.4)", letterSpacing:"0.2em", textTransform:"uppercase", marginBottom:6 }}>Application</div>
-                <div style={{ fontFamily:"var(--font-cormorant)", fontSize:22, fontWeight:300, color:"#F4EFE4" }}>{viewApp.name}</div>
-              </div>
-              <button onClick={()=>{ setViewApp(null); setPanel(null); }} style={{ background:"none", border:"none", fontSize:22, cursor:"pointer", color:"rgba(244,239,228,0.4)" }}>×</button>
-            </div>
-
-            {/* Status bar */}
-            <div style={{ padding:"16px 32px", background:"rgba(0,0,0,0.2)", display:"flex", alignItems:"center", gap:16, flexWrap:"wrap" }}>
-              <StatusBadge s={viewApp.status as AppStatus} />
-              <div style={{ fontSize:11, color:"rgba(244,239,228,0.35)", marginLeft:"auto" }}>{fmtDate(viewApp.submitted_at)}</div>
-            </div>
-
-            {/* Content */}
-            <div style={{ padding:"28px 32px", display:"flex", flexDirection:"column", gap:24, flex:1 }}>
-
-              {/* Info grid */}
-              <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:16 }}>
-                {[["Role",viewApp.job_title],["Email",viewApp.email],["Phone",viewApp.phone||"—"],["City",viewApp.city||"—"]].map(([k,v])=>(
-                  <div key={k}>
-                    <div style={{ fontSize:10, letterSpacing:"0.25em", textTransform:"uppercase", color:"rgba(244,239,228,0.3)", marginBottom:4 }}>{k}</div>
-                    <div style={{ fontSize:13, color:"#F4EFE4" }}>{v}</div>
-                  </div>
+              <div className={s.filters}>
+                {(["all", ...STATUSES] as const).map(f => (
+                  <button key={f} className={s.filter} aria-pressed={statusFilter === f} onClick={() => setStatusFilter(f)}>
+                    {cap(f)}<span>{f === "all" ? apps.length : apps.filter(a => a.status === f).length}</span>
+                  </button>
                 ))}
               </div>
 
-              {viewApp.address && (
-                <div>
-                  <div style={{ fontSize:10, letterSpacing:"0.25em", textTransform:"uppercase", color:"rgba(244,239,228,0.3)", marginBottom:4 }}>Address</div>
-                  <div style={{ fontSize:13, color:"#F4EFE4" }}>{viewApp.address}</div>
-                </div>
-              )}
-
-              {viewApp.linkedin && (
-                <div>
-                  <div style={{ fontSize:10, letterSpacing:"0.25em", textTransform:"uppercase", color:"rgba(244,239,228,0.3)", marginBottom:4 }}>LinkedIn</div>
-                  <a href={viewApp.linkedin} target="_blank" rel="noreferrer" style={{ fontSize:13, color:"var(--rust)", textDecoration:"none" }}>{viewApp.linkedin}</a>
-                </div>
-              )}
-
-              {viewApp.interview_date && (
-                <div style={{ padding:"14px 16px", background:"rgba(120,60,200,0.1)", borderLeft:"2px solid rgba(120,60,200,0.6)" }}>
-                  <div style={{ fontSize:10, letterSpacing:"0.25em", textTransform:"uppercase", color:"rgba(120,60,200,0.8)", marginBottom:8 }}>Interview Scheduled</div>
-                  <div style={{ fontSize:13, color:"#F4EFE4" }}>{viewApp.interview_date} at {viewApp.interview_time}</div>
-                  {viewApp.interview_location && <div style={{ fontSize:12, color:"rgba(244,239,228,0.45)", marginTop:4 }}>{viewApp.interview_location}</div>}
-                </div>
-              )}
-
-              {viewApp.cover && (
-                <div>
-                  <div style={{ fontSize:10, letterSpacing:"0.25em", textTransform:"uppercase", color:"rgba(244,239,228,0.3)", marginBottom:8 }}>Cover Letter</div>
-                  <p style={{ fontSize:13, lineHeight:1.7, color:"rgba(244,239,228,0.6)", whiteSpace:"pre-wrap", background:"rgba(0,0,0,0.2)", padding:"14px 16px", margin:0 }}>{viewApp.cover}</p>
-                </div>
-              )}
-
-              {/* CV */}
-              <div>
-                <div style={{ fontSize:10, letterSpacing:"0.25em", textTransform:"uppercase", color:"rgba(244,239,228,0.3)", marginBottom:8 }}>CV / Résumé</div>
-                {viewApp.cv_file
-                  ? <button onClick={() => downloadCv(viewApp.cv_file!)} style={{ display:"inline-flex", alignItems:"center", gap:8, padding:"10px 20px", background:"var(--rust)", color:"#F4EFE4", border:"none", cursor:"pointer", fontSize:11, letterSpacing:"0.16em", textTransform:"uppercase" }}>Download CV ↓</button>
-                  : <span style={{ fontSize:13, color:"rgba(244,239,228,0.3)" }}>No file uploaded</span>}
+              <div className={s.card}>
+                {filteredApps.length === 0 ? (
+                  <div className={s.empty}>
+                    {loadingApps ? "Loading…" : apps.length === 0
+                      ? <><strong>No applications yet</strong>New applications from the careers page will show here.</>
+                      : <><strong>Nothing here</strong>No applications have this status.</>}
+                  </div>
+                ) : (
+                  <table className={s.table}>
+                    <thead><tr><th>Applicant</th><th>Job</th><th>Applied</th><th>Status</th><th aria-label="Actions" /></tr></thead>
+                    <tbody>
+                      {filteredApps.map(app => (
+                        <tr key={app.id}>
+                          <td className={s.lead}>{app.name}<div className={s.small}>{app.email}</div></td>
+                          <td>{app.job_title}</td>
+                          <td>{fmtDate(app.submitted_at)}</td>
+                          <td>
+                            <select value={app.status} aria-label={`Status for ${app.name}`} className={`${s.status} ${s[app.status]}`}
+                              onChange={e => updateStatus(app, e.target.value as AppStatus)}>
+                              {STATUSES.map(v => <option key={v} value={v}>{cap(v)}</option>)}
+                            </select>
+                          </td>
+                          <td className={s.last}>
+                            <div className={s.actions}>
+                              <button onClick={() => { setViewApp(app); setPanel("detail"); setED(""); setCvError(""); }} className={`${s.btn} ${s.quiet}`}>View</button>
+                              <button onClick={() => delApp(app)} className={`${s.btn} ${s.quiet} ${s.danger}`}>Delete</button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
               </div>
-
-              {/* Notes */}
-              <div>
-                <div style={{ fontSize:10, letterSpacing:"0.25em", textTransform:"uppercase", color:"rgba(244,239,228,0.3)", marginBottom:8 }}>Internal Notes</div>
-                <textarea key={viewApp.id} defaultValue={viewApp.notes} rows={3}
-                  onBlur={e => saveNotes(viewApp, e.target.value)}
-                  placeholder="Add notes…"
-                  style={{ ...S.panelInput, resize:"vertical" }} />
-              </div>
-            </div>
-
-            {/* Action bar */}
-            <div style={{ padding: isMobile ? "16px" : "20px 32px", borderTop:"1px solid rgba(244,239,228,0.08)", display:"grid", gridTemplateColumns:"1fr 1fr", gap:8 }}>
-              <button onClick={()=>{ setPanel("interview"); setED(""); }} style={{ padding:"11px 8px", background:"rgba(120,60,200,0.15)", color:"rgba(200,160,255,0.9)", border:"1px solid rgba(120,60,200,0.3)", fontSize:10, letterSpacing:"0.1em", textTransform:"uppercase", cursor:"pointer" }}>
-                Schedule Interview
-              </button>
-              <button onClick={()=>{ setEType("approved"); setEMsg(""); setPanel("email"); setED(""); }} style={{ padding:"11px 8px", background:"rgba(40,160,80,0.12)", color:"rgba(60,200,100,0.9)", border:"1px solid rgba(40,160,80,0.3)", fontSize:10, letterSpacing:"0.1em", textTransform:"uppercase", cursor:"pointer" }}>
-                Approve
-              </button>
-              <button onClick={()=>{ setEType("rejected"); setEMsg(""); setPanel("email"); setED(""); }} style={{ padding:"11px 8px", background:"rgba(196,83,58,0.12)", color:"rgba(220,120,100,0.9)", border:"1px solid rgba(196,83,58,0.3)", fontSize:10, letterSpacing:"0.1em", textTransform:"uppercase", cursor:"pointer" }}>
-                Reject
-              </button>
-              <button onClick={()=>{ setEType("custom"); setESubject(""); setEMsg(""); setPanel("email"); setED(""); }} style={{ padding:"11px 8px", background:"rgba(255,255,255,0.05)", color:"rgba(244,239,228,0.5)", border:"1px solid rgba(244,239,228,0.1)", fontSize:10, letterSpacing:"0.1em", textTransform:"uppercase", cursor:"pointer" }}>
-                Email
-              </button>
-              <button onClick={()=>delApp(viewApp)} style={{ gridColumn:"1/-1", padding:"11px", background:"transparent", color:"rgba(196,83,58,0.6)", border:"1px solid rgba(196,83,58,0.2)", fontSize:10, cursor:"pointer" }}>
-                Delete
-              </button>
-            </div>
-          </div>
+            </>
+          )}
         </div>
+      </main>
+
+      {/* ══ ADD / EDIT JOB ══ */}
+      {(creating || editing) && (
+        <SidePanel title={editing ? "Edit job" : "Add a job"} onClose={closeJobPanel}>
+          <form onSubmit={saveJob} className={s.form}>
+            <div className={s.panelBody}>
+              {(["title", "department", "location"] as const).map(f => (
+                <label key={f} className={s.field}>{f === "title" ? "Job title" : cap(f)}
+                  <input required className={s.input} value={form[f]} onChange={e => setForm(p => ({ ...p, [f]: e.target.value }))} />
+                </label>
+              ))}
+              <label className={s.field}>Type
+                <select className={s.input} value={form.type} onChange={e => setForm(p => ({ ...p, type: e.target.value }))}>
+                  {["Full-time", "Part-time", "Contract", "Internship"].map(t => <option key={t}>{t}</option>)}
+                </select>
+              </label>
+              <label className={s.field}>Description
+                <textarea required rows={7} className={s.input} value={form.description} onChange={e => setForm(p => ({ ...p, description: e.target.value }))} />
+              </label>
+              <label className={s.check}>
+                <input type="checkbox" checked={form.active} onChange={e => setForm(p => ({ ...p, active: e.target.checked }))} />
+                Show on the careers page
+              </label>
+            </div>
+            <div className={s.panelFoot}>
+              <button type="submit" disabled={saving} className={`${s.btn} ${s.primary}`}>{saving ? "Saving…" : editing ? "Save changes" : "Add job"}</button>
+              <button type="button" onClick={closeJobPanel} className={s.btn}>Cancel</button>
+            </div>
+          </form>
+        </SidePanel>
       )}
 
-      {/* ══ INTERVIEW SCHEDULER ═══════════════════════════════════════════════ */}
+      {/* ══ APPLICATION ══ */}
+      {viewApp && panel === "detail" && (
+        <SidePanel wide title={viewApp.name} sub={`Applied ${fmtDate(viewApp.submitted_at)}`} onClose={closeApp}>
+          <div className={s.panelBody}>
+            <div><span className={`${s.status} ${s[viewApp.status]}`}>{cap(viewApp.status)}</span></div>
+
+            {viewApp.interview_date && (
+              <div className={s.note}>
+                <strong>Interview: {viewApp.interview_date} at {viewApp.interview_time}</strong>
+                {viewApp.interview_location && <div>{viewApp.interview_location}</div>}
+              </div>
+            )}
+
+            <dl className={s.details}>
+              <div><dt>Job</dt><dd>{viewApp.job_title}</dd></div>
+              <div><dt>Email</dt><dd>{viewApp.email}</dd></div>
+              <div><dt>Phone</dt><dd>{viewApp.phone || "Not given"}</dd></div>
+              <div><dt>City</dt><dd>{viewApp.city || "Not given"}</dd></div>
+              {viewApp.address && <div className={s.full}><dt>Address</dt><dd>{viewApp.address}</dd></div>}
+              {viewApp.linkedin && <div className={s.full}><dt>LinkedIn</dt><dd><a href={viewApp.linkedin} target="_blank" rel="noreferrer" className={s.link}>{viewApp.linkedin}</a></dd></div>}
+            </dl>
+
+            <div>
+              <div className={s.heading}>CV</div>
+              {viewApp.cv_file ? (
+                <div className={s.row}>
+                  {viewableType(viewApp.cv_file) && (
+                    <button onClick={() => viewCv(viewApp.cv_file!)} className={s.btn}><Icon name="file" />View CV</button>
+                  )}
+                  <button onClick={() => downloadCv(viewApp.cv_file!)} className={`${s.btn} ${viewableType(viewApp.cv_file) ? s.quiet : ""}`}>
+                    <Icon name="down" />{viewableType(viewApp.cv_file) ? "Download" : "Download CV (Word file)"}
+                  </button>
+                </div>
+              ) : <span>No file uploaded</span>}
+              {cvError && <div role="alert" className={s.error}>{cvError}</div>}
+            </div>
+
+            {viewApp.cover && (
+              <div>
+                <div className={s.heading}>Cover letter</div>
+                <p className={s.letter}>{viewApp.cover}</p>
+              </div>
+            )}
+
+            <label className={s.field}>Private notes
+              <textarea key={viewApp.id} defaultValue={viewApp.notes} rows={3} className={s.input}
+                onBlur={e => saveNotes(viewApp, e.target.value)} placeholder="Only your team can see these" />
+            </label>
+          </div>
+          <div className={s.panelFoot}>
+            <button onClick={() => openPanel("interview")} className={`${s.btn} ${s.primary}`}>Schedule interview</button>
+            <button onClick={() => openEmail("approved")} className={s.btn}>Approve</button>
+            <button onClick={() => openEmail("rejected")} className={s.btn}>Reject</button>
+            <button onClick={() => openEmail("custom")} className={s.btn}>Email</button>
+            <button onClick={() => delApp(viewApp)} className={`${s.btn} ${s.quiet} ${s.danger} ${s.push}`}>Delete</button>
+          </div>
+        </SidePanel>
+      )}
+
+      {/* ══ CV ══ */}
+      {viewApp?.cv_file && cvUrl && panel === "cv" && (
+        <SidePanel wide title={`${viewApp.name}'s CV`} onClose={() => { closeCv(); closeApp(); }} onBack={() => { closeCv(); setPanel("detail"); }}>
+          <div className={s.preview}>
+            {viewableType(viewApp.cv_file) === "application/pdf"
+              ? <iframe src={`${cvUrl}#navpanes=0`} title={`${viewApp.name}'s CV`} />
+              // eslint-disable-next-line @next/next/no-img-element -- a private file held in the browser, not a site image
+              : <img src={cvUrl} alt={`${viewApp.name}'s CV`} />}
+          </div>
+          <div className={s.panelFoot}>
+            <button onClick={() => downloadCv(viewApp.cv_file!)} className={s.btn}><Icon name="down" />Download</button>
+            {cvError && <div role="alert" className={s.error}>{cvError}</div>}
+          </div>
+        </SidePanel>
+      )}
+
+      {/* ══ SCHEDULE INTERVIEW ══ */}
       {viewApp && panel === "interview" && (
-        <div style={{ position:"fixed", inset:0, zIndex:300, display:"flex" }}>
-          <div onClick={()=>setPanel("detail")} style={{ flex:1, background:"rgba(0,0,0,0.6)" }} />
-          <div style={{ width:"min(480px,100vw)", background:"#141312", padding:"36px 32px", overflowY:"auto" }}>
-            <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:28 }}>
-              <div style={{ fontFamily:"var(--font-cormorant)", fontSize:20, fontWeight:300, color:"#F4EFE4" }}>Schedule Interview</div>
-              <button onClick={()=>setPanel("detail")} style={{ background:"none", border:"none", fontSize:20, cursor:"pointer", color:"rgba(244,239,228,0.4)" }}>←</button>
+        <SidePanel title="Schedule interview" onClose={closeApp} onBack={() => setPanel("detail")}>
+          <div className={s.panelBody}>
+            <div className={s.note}>Invite goes to <strong>{viewApp.name}</strong> at {viewApp.email}</div>
+            <div className={s.two}>
+              <label className={s.field}><span>Date {req}</span>
+                <input type="date" className={s.input} value={iDate} onChange={e => setIDate(e.target.value)} required />
+              </label>
+              <label className={s.field}><span>Time {req}</span>
+                <input type="time" className={s.input} value={iTime} onChange={e => setITime(e.target.value)} required />
+              </label>
             </div>
-
-            <div style={{ fontSize:13, color:"rgba(244,239,228,0.45)", marginBottom:24, padding:"12px 14px", background:"rgba(120,60,200,0.1)", borderLeft:"2px solid rgba(120,60,200,0.5)" }}>
-              Sending to <strong style={{ color:"#F4EFE4" }}>{viewApp.name}</strong> — {viewApp.email}
-            </div>
-
-            <div style={{ display:"flex", flexDirection:"column", gap:18 }}>
-              <div>
-                <label style={{ ...S.label, color:"rgba(244,239,228,0.35)" }}>Date <span style={{ color:"var(--rust)" }}>*</span></label>
-                <input type="date" value={iDate} onChange={e=>setIDate(e.target.value)} required style={S.panelInput} />
-              </div>
-              <div>
-                <label style={{ ...S.label, color:"rgba(244,239,228,0.35)" }}>Time <span style={{ color:"var(--rust)" }}>*</span></label>
-                <input type="time" value={iTime} onChange={e=>setITime(e.target.value)} required style={S.panelInput} />
-              </div>
-              <div>
-                <label style={{ ...S.label, color:"rgba(244,239,228,0.35)" }}>Location / Video Link <span style={{ color:"var(--rust)" }}>*</span></label>
-                <input value={iLoc} onChange={e=>setILoc(e.target.value)} placeholder="e.g. 123 Main St or Zoom link" required style={S.panelInput} />
-              </div>
-              <div>
-                <label style={{ ...S.label, color:"rgba(244,239,228,0.35)" }}>Additional Notes</label>
-                <textarea rows={3} value={iNotes} onChange={e=>setINotes(e.target.value)} style={{ ...S.panelInput, resize:"vertical" }} />
-              </div>
-
-              {emailDone && <div style={{ fontSize:12, padding:"10px 14px", background:emailDone.startsWith("Error")?"rgba(196,83,58,0.15)":"rgba(40,160,80,0.12)", color:emailDone.startsWith("Error")?"#e08070":"#60c080", border:`1px solid ${emailDone.startsWith("Error")?"rgba(196,83,58,0.3)":"rgba(40,160,80,0.25)"}` }}>{emailDone}</div>}
-
-              <button disabled={emailSending||!iDate||!iTime||!iLoc} onClick={sendInterview}
-                style={{ padding:"13px", background:"var(--rust)", color:"#F4EFE4", border:"none", fontSize:11, letterSpacing:"0.2em", textTransform:"uppercase", cursor:"pointer", opacity:emailSending?0.6:1, marginTop:8 }}>
-                {emailSending ? "Sending…" : "Send Invite & Schedule"}
-              </button>
-            </div>
+            <label className={s.field}><span>Address or video link {req}</span>
+              <input className={s.input} value={iLoc} onChange={e => setILoc(e.target.value)} required />
+            </label>
+            <label className={s.field}>Extra notes
+              <textarea rows={4} className={s.input} value={iNotes} onChange={e => setINotes(e.target.value)} />
+            </label>
+            <Notice text={emailDone} />
           </div>
-        </div>
+          <div className={s.panelFoot}>
+            <button disabled={emailSending || !iDate || !iTime || !iLoc} onClick={sendInterview} className={`${s.btn} ${s.primary}`}>
+              {emailSending ? "Sending…" : "Send invite"}
+            </button>
+            <button onClick={() => setPanel("detail")} className={s.btn}>Cancel</button>
+          </div>
+        </SidePanel>
       )}
 
-      {/* ══ EMAIL COMPOSER ════════════════════════════════════════════════════ */}
+      {/* ══ EMAIL ══ */}
       {viewApp && panel === "email" && (
-        <div style={{ position:"fixed", inset:0, zIndex:300, display:"flex" }}>
-          <div onClick={()=>setPanel("detail")} style={{ flex:1, background:"rgba(0,0,0,0.6)" }} />
-          <div style={{ width:"min(480px,100vw)", background:"#141312", padding:"36px 32px", overflowY:"auto" }}>
-            <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:28 }}>
-              <div style={{ fontFamily:"var(--font-cormorant)", fontSize:20, fontWeight:300, color:"#F4EFE4" }}>
-                {eType==="approved"?"Approve & Notify":eType==="rejected"?"Reject & Notify":"Compose Email"}
-              </div>
-              <button onClick={()=>setPanel("detail")} style={{ background:"none", border:"none", fontSize:20, cursor:"pointer", color:"rgba(244,239,228,0.4)" }}>←</button>
-            </div>
-
-            <div style={{ fontSize:13, color:"rgba(244,239,228,0.45)", marginBottom:24, padding:"12px 14px", background:"rgba(244,239,228,0.04)", borderLeft:"2px solid rgba(244,239,228,0.15)" }}>
-              To: <strong style={{ color:"#F4EFE4" }}>{viewApp.name}</strong> &lt;{viewApp.email}&gt;
-            </div>
-
-            {/* Type selector for custom */}
-            <div style={{ display:"flex", gap:8, marginBottom:20 }}>
-              {(["approved","rejected","custom"] as const).map(t=>(
-                <button key={t} onClick={()=>setEType(t)} style={{
-                  padding:"6px 14px", border:"1px solid", borderRadius:100, fontSize:11, cursor:"pointer",
-                  background: eType===t?"rgba(244,239,228,0.12)":"transparent",
-                  color: eType===t?"#F4EFE4":"rgba(244,239,228,0.35)",
-                  borderColor: eType===t?"rgba(244,239,228,0.3)":"rgba(244,239,228,0.1)",
-                }}>{t.charAt(0).toUpperCase()+t.slice(1)}</button>
+        <SidePanel title={eType === "approved" ? "Approve and email" : eType === "rejected" ? "Reject and email" : "Send an email"} onClose={closeApp} onBack={() => setPanel("detail")}>
+          <div className={s.panelBody}>
+            <div className={s.note}>To <strong>{viewApp.name}</strong> at {viewApp.email}</div>
+            <div className={s.filters} style={{ marginBottom: 0 }}>
+              {(["approved", "rejected", "custom"] as const).map(t => (
+                <button key={t} className={s.filter} aria-pressed={eType === t} onClick={() => setEType(t)}>{cap(t)}</button>
               ))}
             </div>
-
-            <div style={{ display:"flex", flexDirection:"column", gap:16 }}>
-              {eType==="custom" && (
-                <div>
-                  <label style={{ ...S.label, color:"rgba(244,239,228,0.35)" }}>Subject</label>
-                  <input value={eSubject} onChange={e=>setESubject(e.target.value)} style={S.panelInput} />
-                </div>
-              )}
-              <div>
-                <label style={{ ...S.label, color:"rgba(244,239,228,0.35)" }}>
-                  {eType==="custom" ? "Message" : "Additional note (optional)"}
-                </label>
-                <textarea rows={6} value={eMsg} onChange={e=>setEMsg(e.target.value)} style={{ ...S.panelInput, resize:"vertical" }} />
-              </div>
-
-              {emailDone && <div style={{ fontSize:12, padding:"10px 14px", background:emailDone.startsWith("Error")?"rgba(196,83,58,0.15)":"rgba(40,160,80,0.12)", color:emailDone.startsWith("Error")?"#e08070":"#60c080", border:`1px solid ${emailDone.startsWith("Error")?"rgba(196,83,58,0.3)":"rgba(40,160,80,0.25)"}` }}>{emailDone}</div>}
-
-              <button disabled={emailSending} onClick={sendComposed}
-                style={{ padding:"13px", background:"var(--rust)", color:"#F4EFE4", border:"none", fontSize:11, letterSpacing:"0.2em", textTransform:"uppercase", cursor:"pointer", opacity:emailSending?0.6:1, marginTop:4 }}>
-                {emailSending ? "Sending…" : eType==="approved"?"Approve & Send":eType==="rejected"?"Reject & Send":"Send Email"}
-              </button>
-            </div>
+            {eType === "custom" && (
+              <label className={s.field}>Subject
+                <input className={s.input} value={eSubject} onChange={e => setESubject(e.target.value)} />
+              </label>
+            )}
+            <label className={s.field}>{eType === "custom" ? "Message" : "Extra note (optional)"}
+              <textarea rows={8} className={s.input} value={eMsg} onChange={e => setEMsg(e.target.value)} />
+            </label>
+            <Notice text={emailDone} />
           </div>
-        </div>
+          <div className={s.panelFoot}>
+            <button disabled={emailSending} onClick={sendComposed} className={`${s.btn} ${s.primary}`}>
+              {emailSending ? "Sending…" : eType === "approved" ? "Approve and send" : eType === "rejected" ? "Reject and send" : "Send email"}
+            </button>
+            <button onClick={() => setPanel("detail")} className={s.btn}>Cancel</button>
+          </div>
+        </SidePanel>
       )}
     </div>
   );
