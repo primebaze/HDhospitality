@@ -2,23 +2,8 @@ import { after, NextRequest, NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
 import { sendEmail, FROM, ADMIN } from "@/lib/resend";
 import { applicationReceived, adminNewApplication } from "@/lib/emailTemplates";
-import { requireAdmin } from "@/lib/adminAuth";
 import { rateLimit, getIp } from "@/lib/rateLimit";
 import { serverError } from "@/lib/apiError";
-
-// Admin-only: list all applications
-export async function GET(req: NextRequest) {
-  const denied = requireAdmin(req);
-  if (denied) return denied;
-
-  const { data, error } = await supabase
-    .from("applications")
-    .select("*")
-    .order("submitted_at", { ascending: false });
-
-  if (error) return serverError(error);
-  return NextResponse.json(data);
-}
 
 // Public: submit application (file already uploaded directly to Supabase via presigned URL)
 export async function POST(req: NextRequest) {

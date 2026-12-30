@@ -4,7 +4,7 @@ import Link from "next/link";
 import type { Job } from "@/app/api/jobs/route";
 import s from "./admin.module.css";
 
-// Password is never stored client-side — validated server-side via /api/admin/verify
+// Signing in is handled by Cloudflare Access before this page loads (see lib/adminAuth.ts)
 
 type FormState = Omit<Job, "id">;
 const EMPTY_JOB: FormState = { title:"", department:"", location:"", type:"Full-time", description:"", active:true };
@@ -38,12 +38,20 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const VIEWABLE: Record<string, string> = { pdf: "application/pdf", jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png" };
 const viewableType = (filename: string) => VIEWABLE[filename.split(".").pop()?.toLowerCase() ?? ""];
 
-function sendEmail(payload: Record<string, string>, token: string) {
-  return fetch("/api/email", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "x-admin-token": token },
-    body: JSON.stringify(payload),
-  }).then(r => r.json());
+const SIGNED_OUT = "admin-signed-out";
+
+async function api(path: string, method = "GET", body?: unknown) {
+  const res = await fetch(`/api/admin${path}`, {
+    method,
+    headers: { "x-admin-request": "1", ...(body ? { "Content-Type": "application/json" } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+    redirect: "manual", // once a session ends, Cloudflare answers with a redirect to its sign-in page
+  });
+  if (res.type === "opaqueredirect" || res.status === 401) {
+    window.dispatchEvent(new Event(SIGNED_OUT));
+    throw new Error("Signed out");
+  }
+  return res;
 }
 
 const ICONS = {
@@ -131,9 +139,8 @@ function Notice({ text }: { text: string }) {
 }
 
 export default function AdminPage() {
-  const [authed, setAuthed]     = useState(false);
-  const [pw, setPw]             = useState("");
-  const [pwError, setPwError]   = useState(false);
+  const [access, setAccess]     = useState<"checking" | "in" | "out">("checking");
+  const [me, setMe]             = useState("");
   const [tab, setTab]           = useState<"jobs" | "applications">("jobs");
 
   // ── Jobs ──────────────────────────────────────────────────────────────────
@@ -174,29 +181,28 @@ export default function AdminPage() {
   // ── Load ──────────────────────────────────────────────────────────────────
   const loadJobs = async () => {
     setLJ(true);
-    const res = await fetch("/api/jobs", { headers: { "x-admin-token": pw } });
+    const res = await api("/jobs");
     const data = await res.json();
     setJobs(Array.isArray(data) ? data : []);
     setLJ(false);
   };
   const loadApps = async () => {
     setLA(true);
-    const res = await fetch("/api/applications", { headers: { "x-admin-token": pw } });
+    const res = await api("/applications");
     const data = await res.json();
     setApps(Array.isArray(data) ? data : []);
     setLA(false);
   };
 
-  const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const res = await fetch("/api/admin/verify", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ password: pw }),
-    });
-    if (res.ok) { setAuthed(true); setPwError(false); loadJobs(); loadApps(); }
-    else setPwError(true);
-  };
+  useEffect(() => {
+    const out = () => setAccess("out");
+    window.addEventListener(SIGNED_OUT, out);
+    api("/me").then(r => r.json()).then(({ email }) => {
+      setMe(email); setAccess("in");
+      loadJobs(); loadApps();
+    }).catch(out);
+    return () => window.removeEventListener(SIGNED_OUT, out);
+  }, []);
 
   // ── Job CRUD ──────────────────────────────────────────────────────────────
   const openCreate = () => { setForm(EMPTY_JOB); setEditing(null); setCreating(true); };
@@ -205,23 +211,23 @@ export default function AdminPage() {
 
   const saveJob = async (e: React.FormEvent) => {
     e.preventDefault(); setSaving(true);
-    if (editing) await fetch(`/api/jobs/${editing.id}`, { method:"PUT", headers:{"Content-Type":"application/json","x-admin-token":pw}, body:JSON.stringify(form) });
-    else         await fetch("/api/jobs",                { method:"POST",headers:{"Content-Type":"application/json","x-admin-token":pw}, body:JSON.stringify(form) });
+    if (editing) await api(`/jobs/${editing.id}`, "PUT", form);
+    else         await api("/jobs", "POST", form);
     await loadJobs(); setSaving(false); closeJobPanel();
   };
   const toggleActive = async (j: Job) => {
-    await fetch(`/api/jobs/${j.id}`, { method:"PUT", headers:{"Content-Type":"application/json","x-admin-token":pw}, body:JSON.stringify({...j,active:!j.active}) });
+    await api(`/jobs/${j.id}`, "PUT", { ...j, active: !j.active });
     await loadJobs();
   };
   const delJob = async (j: Job) => {
     if (!confirm(`Delete "${j.title}"?`)) return;
-    await fetch(`/api/jobs/${j.id}`, { method:"DELETE", headers:{"x-admin-token":pw} });
+    await api(`/jobs/${j.id}`, "DELETE");
     await loadJobs();
   };
 
   // ── Application actions ───────────────────────────────────────────────────
   const updateStatus = async (app: Application, status: AppStatus) => {
-    await fetch(`/api/applications/${app.id}`, { method:"PATCH", headers:{"Content-Type":"application/json","x-admin-token":pw}, body:JSON.stringify({ status }) });
+    await api(`/applications/${app.id}`, "PATCH", { status });
     await loadApps();
     if (viewApp?.id === app.id) setViewApp({ ...viewApp, status });
   };
@@ -232,12 +238,12 @@ export default function AdminPage() {
   };
 
   const saveNotes = async (app: Application, notes: string) => {
-    await fetch(`/api/applications/${app.id}`, { method:"PATCH", headers:{"Content-Type":"application/json","x-admin-token":pw}, body:JSON.stringify({ notes }) });
+    await api(`/applications/${app.id}`, "PATCH", { notes });
   };
 
   const delApp = async (app: Application) => {
     if (!confirm(`Delete application from "${app.name}"?`)) return;
-    await fetch(`/api/applications/${app.id}`, { method:"DELETE", headers:{"x-admin-token":pw} });
+    await api(`/applications/${app.id}`, "DELETE");
     setViewApp(null); setPanel(null);
     await loadApps();
   };
@@ -257,10 +263,8 @@ export default function AdminPage() {
     if (!viewApp || emailSending || sameInvite) return;
     if (hasInvite && !confirm(`${viewApp.name} already has an invite for ${fmtDate(viewApp.interview_date!)} at ${viewApp.interview_time}. Email them the new details?`)) return;
     setES(true); setED("");
-    const res = await fetch(`/api/applications/${viewApp.id}/interview`, {
-      method:"POST", headers:{"Content-Type":"application/json","x-admin-token":pw},
-      body:JSON.stringify({ date:iDate, time:iTime, location:iLoc, notes:iNotes }),
-    }).then(r => r.json()).catch(() => ({ error:"No connection. Refresh to check whether it was sent before trying again." }));
+    const res = await api(`/applications/${viewApp.id}/interview`, "POST", { date:iDate, time:iTime, location:iLoc, notes:iNotes })
+      .then(r => r.json()).catch(() => ({ error:"No connection. Refresh to check whether it was sent before trying again." }));
     if (res.success) setViewApp({ ...viewApp, status:"interview", interview_date:iDate, interview_time:iTime, interview_location:iLoc.trim() });
     setED(res.success ? "Interview invite sent!" : `Error: ${res.error}`);
     setES(false);
@@ -276,16 +280,13 @@ export default function AdminPage() {
     if (eType === "approved" || eType === "rejected") {
       await updateStatus(viewApp, eType);
     }
-    const res = await sendEmail(payload, pw);
+    const res = await api("/email", "POST", payload).then(r => r.json());
     setES(false);
     setED(res.success ? "Email sent!" : `Error: ${res.error}`);
   };
 
   const fetchCv = async (filename: string) => {
-    const res = await fetch(`/api/uploads/${encodeURIComponent(filename)}`, {
-      headers: { "x-admin-token": pw },
-      redirect: "follow",
-    });
+    const res = await api(`/uploads/${encodeURIComponent(filename)}`);
     return res.ok ? res.blob() : null;
   };
 
@@ -314,26 +315,24 @@ export default function AdminPage() {
   const closeApp   = () => { setViewApp(null); setPanel(null); };
   const openPanel  = (p: "interview" | "email") => { setPanel(p); setED(""); };
   const openEmail  = (t: "approved" | "rejected" | "custom") => { setEType(t); setESubject(""); setEMsg(""); openPanel("email"); };
-  const logOut     = () => { setAuthed(false); setPw(""); setAsking(null); closeApp(); closeJobPanel(); };
   const req        = <span className={s.req}>*</span>;
 
-  // ── Password gate ─────────────────────────────────────────────────────────
-  if (!authed) return (
+  // ── Not signed in ─────────────────────────────────────────────────────────
+  if (access !== "in") return (
     <main className={`${s.app} ${s.login}`}>
-      <form onSubmit={handleLogin} className={s.loginCard}>
+      <div className={s.loginCard}>
         <div className={s.brand}><span className={s.mark}>HD</span>HD Restaurant Group</div>
-        <div>
-          <h1>Sign in to admin</h1>
-          <p className={s.sub}>Manage job openings and applications.</p>
-        </div>
-        <label className={s.field}>Password
-          <input type="password" className={s.input} value={pw} onChange={e => { setPw(e.target.value); setPwError(false); }}
-            autoComplete="current-password" autoFocus aria-invalid={pwError} />
-          {pwError && <span role="alert" className={s.error}>That password isn&apos;t right. Please try again.</span>}
-        </label>
-        <button type="submit" className={`${s.btn} ${s.primary}`}>Sign in</button>
-        <Link href="/" className={s.backLink}>Back to website</Link>
-      </form>
+        {access === "checking" ? <p className={s.sub} role="status">Checking your sign-in…</p> : (
+          <>
+            <div>
+              <h1>Please sign in</h1>
+              <p className={s.sub}>You&apos;re not signed in, or your session has ended.</p>
+            </div>
+            <a href="https://www.hdrestaurantgroup.com/admin" className={`${s.btn} ${s.primary}`}>Sign in</a>
+            <Link href="/" className={s.backLink}>Back to website</Link>
+          </>
+        )}
+      </div>
     </main>
   );
 
@@ -352,7 +351,8 @@ export default function AdminPage() {
         </nav>
         <div className={`${s.nav} ${s.navEnd}`}>
           <Link href="/careers" target="_blank" className={s.navItem}><Icon name="open" />View careers page</Link>
-          <button className={s.navItem} onClick={logOut}><Icon name="logout" />Log out</button>
+          <a href="/cdn-cgi/access/logout" className={s.navItem}><Icon name="logout" />Log out</a>
+          <div className={s.me} title={me}>{me}</div>
         </div>
       </aside>
 

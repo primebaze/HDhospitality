@@ -9,7 +9,7 @@ import {
 } from "@/lib/emailTemplates";
 
 export async function POST(req: NextRequest) {
-  const denied = requireAdmin(req);
+  const denied = await requireAdmin(req);
   if (denied) return denied;
 
   // Rate limit: 30 emails per admin per hour
