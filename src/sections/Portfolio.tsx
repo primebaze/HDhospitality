@@ -1,41 +1,27 @@
 "use client";
 import { motion, useInView } from "framer-motion";
+import Image from "next/image";
 import { useRef } from "react";
 import { useIsMobile } from "@/hooks/useIsMobile";
 
 const items = [
   {
-    name: "The Amber Room",
-    tag: "Fine Dining",
-    year: "2019",
-    location: "London, UK",
-    // Replace these with your own image URLs
-    image: "https://images.unsplash.com/photo-1414235077428-338989a2e8c0?w=900&q=80",
-    accent: "#C4533A",
+    name: "Demi’s Restaurant",
+    tag: "Nigerian Restaurant",
+    location: "Cricklewood & Streatham Hill, London",
+    background: "#111",
+    photo: "/brands/demis-table.jpg",
+    accent: "#E8CC9C",
+    logo: { src: "/brands/demis-logo.png", alt: "Demi’s Nigerian Restaurant logo", width: 1200, height: 361, desktop: 290, mobile: 190 },
   },
   {
-    name: "Dusk & Co.",
-    tag: "Cocktail Bar",
-    year: "2021",
+    name: "DEMZ",
+    tag: "Caribbean Takeaway & Catering",
     location: "London, UK",
-    image: "https://images.unsplash.com/photo-1527482937786-6608f6e14c15?w=900&q=80",
-    accent: "#6B7FBB",
-  },
-  {
-    name: "Field & Table",
-    tag: "Modern Bistro",
-    year: "2018",
-    location: "London, UK",
-    image: "https://images.unsplash.com/photo-1550966871-3ed3cdb5ed0c?w=900&q=80",
-    accent: "#6B9B58",
-  },
-  {
-    name: "Harbor Kitchen",
-    tag: "Fast Casual",
-    year: "2022",
-    location: "London, UK",
-    image: "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=900&q=80",
-    accent: "#BB6B6B",
+    background: "#0E3626",
+    photo: null, // logo only until there is a DEMZ food photo
+    accent: "#F7AE1D",
+    logo: { src: "/brands/demz-logo.svg", alt: "DEMZ Caribbean Takeaway & Catering logo", width: 1354, height: 844, desktop: 250, mobile: 165 },
   },
 ];
 
@@ -57,15 +43,15 @@ export default function Portfolio() {
               <span style={{ fontSize:10, letterSpacing:"0.4em", textTransform:"uppercase", color:"var(--rust)" }}>Portfolio</span>
             </motion.div>
             <motion.h2 initial={{ opacity:0, y:20 }} animate={inView ? {opacity:1,y:0} : {}} transition={{ duration:0.7, ease:"easeOut", delay:0.1 }}
-              style={{ fontFamily:"var(--font-cormorant)", fontSize: isMobile ? "clamp(34px,9vw,48px)" : "clamp(38px,4vw,56px)", fontWeight:300, lineHeight:1, color:"var(--cream)", margin:0 }}>
+              style={{ fontFamily:"var(--font-montserrat)", fontSize: isMobile ? "clamp(26px,7vw,37px)" : "clamp(30px,3.2vw,45px)", fontWeight:300, lineHeight:1.05, letterSpacing:"-0.015em", color:"var(--cream)", margin:0 }}>
               Our Work
             </motion.h2>
           </div>
           {!isMobile && (
             <motion.a href="/contact" initial={{ opacity:0 }} animate={inView ? {opacity:1} : {}} transition={{ delay:0.3 }}
-              style={{ fontSize:11, letterSpacing:"0.18em", textTransform:"uppercase", color:"rgba(244,239,228,0.4)", textDecoration:"none", borderBottom:"1px solid rgba(244,239,228,0.15)", paddingBottom:2, transition:"color 0.2s, border-color 0.2s" }}
+              style={{ fontSize:11, letterSpacing:"0.18em", textTransform:"uppercase", color:"rgba(244,239,228,0.8)", textDecoration:"none", borderBottom:"1px solid rgba(244,239,228,0.15)", paddingBottom:2, transition:"color 0.2s, border-color 0.2s" }}
               onMouseEnter={e => { const el=e.currentTarget as HTMLElement; el.style.color="var(--rust)"; el.style.borderColor="var(--rust)"; }}
-              onMouseLeave={e => { const el=e.currentTarget as HTMLElement; el.style.color="rgba(244,239,228,0.4)"; el.style.borderColor="rgba(244,239,228,0.15)"; }}
+              onMouseLeave={e => { const el=e.currentTarget as HTMLElement; el.style.color="rgba(244,239,228,0.8)"; el.style.borderColor="rgba(244,239,228,0.15)"; }}
             >Start a Project →</motion.a>
           )}
         </div>
@@ -86,34 +72,35 @@ export default function Portfolio() {
                 position: "relative",
                 height: isMobile ? 260 : 420,
                 overflow: "hidden",
-                cursor: "pointer",
-                background: "#111",
+                background: item.background,
               }}
             >
-              {/* Image */}
-              <motion.div
-                whileHover={{ scale: 1.05 }}
-                transition={{ duration: 0.7, ease: "easeOut" }}
-                style={{
-                  position: "absolute", inset: 0,
-                  backgroundImage: `url('${item.image}')`,
-                  backgroundSize: "cover",
-                  backgroundPosition: "center",
-                  opacity: 0.7,
-                }}
-              />
+              {/* Photo */}
+              {item.photo && (
+                <motion.div
+                  whileHover={{ scale: 1.05 }}
+                  transition={{ duration: 0.7, ease: "easeOut" }}
+                  style={{ position: "absolute", inset: 0, opacity: 0.45 }}
+                >
+                  <Image src={item.photo} alt="" fill sizes="(max-width: 767px) 100vw, 640px"
+                    style={{ objectFit: "cover", objectPosition: "50% 64%" }} />
+                </motion.div>
+              )}
 
               {/* Gradient */}
-              <div style={{ position:"absolute", inset:0, background:"linear-gradient(to top, rgba(0,0,0,0.82) 0%, transparent 55%)" }} />
+              <div style={{ position:"absolute", inset:0, background:"linear-gradient(to top, rgba(0,0,0,0.82) 0%, transparent 55%)", pointerEvents:"none" }} />
 
-              {/* Top-right year */}
-              <div style={{ position:"absolute", top:20, right:20, fontSize:10, letterSpacing:"0.2em", color:"rgba(255,255,255,0.25)", textTransform:"uppercase" }}>{item.year}</div>
+              {/* Logo */}
+              <div style={{ position:"absolute", top:0, left:0, right:0, bottom: isMobile ? 78 : 96, display:"flex", alignItems:"center", justifyContent:"center", pointerEvents:"none" }}>
+                <Image src={item.logo.src} alt={item.logo.alt} width={item.logo.width} height={item.logo.height}
+                  style={{ width: isMobile ? item.logo.mobile : item.logo.desktop, height:"auto" }} />
+              </div>
 
               {/* Bottom content */}
-              <div style={{ position:"absolute", bottom:0, left:0, right:0, padding: isMobile ? "20px" : "28px" }}>
+              <div style={{ position:"absolute", bottom:0, left:0, right:0, padding: isMobile ? "20px" : "28px", pointerEvents:"none" }}>
                 <div style={{ fontSize:9, letterSpacing:"0.35em", textTransform:"uppercase", color:item.accent, marginBottom:8 }}>{item.tag}</div>
-                <div style={{ fontFamily:"var(--font-cormorant)", fontSize: isMobile ? 24 : 30, fontWeight:400, color:"#F4EFE4", lineHeight:1.1, marginBottom:6 }}>{item.name}</div>
-                <div style={{ fontSize:11, color:"rgba(255,255,255,0.35)", letterSpacing:"0.06em" }}>{item.location}</div>
+                <div style={{ fontFamily:"var(--font-montserrat)", fontSize: isMobile ? 21 : 26, fontWeight:400, color:"#F4EFE4", lineHeight:1.1, marginBottom:6 }}>{item.name}</div>
+                <div style={{ fontSize:11, color:"rgba(255,255,255,0.8)", letterSpacing:"0.06em" }}>{item.location}</div>
               </div>
             </motion.div>
           ))}

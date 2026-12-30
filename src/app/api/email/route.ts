@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { resend, FROM, ADMIN } from "@/lib/resend";
+import { sendEmail, FROM, ADMIN } from "@/lib/resend";
 import { requireAdmin } from "@/lib/adminAuth";
 import { rateLimit, getIp } from "@/lib/rateLimit";
 import {
@@ -72,7 +72,7 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    await resend.emails.send({ from: FROM, to, replyTo: ADMIN, subject, html });
+    await sendEmail({ from: FROM, to, replyTo: ADMIN, subject, html });
     return NextResponse.json({ success: true });
   } catch (err) {
     console.error(err);

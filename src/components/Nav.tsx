@@ -37,7 +37,7 @@ export default function Nav({ solid = false }: { solid?: boolean }) {
           transition: "background 0.4s, border-color 0.4s",
         }}
       >
-        <Link href="/" style={{ fontFamily:"var(--font-cormorant)", fontSize: isMobile ? 14 : 17, fontWeight:500, letterSpacing:"0.1em", color:"var(--cream)", textDecoration:"none", textTransform:"uppercase" }}>
+        <Link href="/" style={{ fontFamily:"var(--font-montserrat)", fontSize: isMobile ? 14 : 17, fontWeight:500, letterSpacing:"0.1em", color:"var(--cream)", textDecoration:"none", textTransform:"uppercase" }}>
           HD Restaurant Group
         </Link>
 
@@ -45,9 +45,9 @@ export default function Nav({ solid = false }: { solid?: boolean }) {
           <div style={{ display:"flex", alignItems:"center", gap:40 }}>
             {links.map(([href, label]) => (
               <Link key={href} href={href}
-                style={{ fontSize:11, letterSpacing:"0.16em", textTransform:"uppercase", color:"rgba(244,239,228,0.5)", textDecoration:"none", transition:"color 0.2s" }}
+                style={{ fontSize:11, letterSpacing:"0.16em", textTransform:"uppercase", color:"rgba(244,239,228,0.8)", textDecoration:"none", transition:"color 0.2s" }}
                 onMouseEnter={e => ((e.currentTarget as HTMLElement).style.color = "var(--cream)")}
-                onMouseLeave={e => ((e.currentTarget as HTMLElement).style.color = "rgba(244,239,228,0.5)")}
+                onMouseLeave={e => ((e.currentTarget as HTMLElement).style.color = "rgba(244,239,228,0.8)")}
               >{label}</Link>
             ))}
             <Link href="/careers" style={{
@@ -86,7 +86,7 @@ export default function Nav({ solid = false }: { solid?: boolean }) {
               {links.map(([href, label], i) => (
                 <motion.div key={href} initial={{ opacity:0, x:-12 }} animate={{ opacity:1, x:0 }} transition={{ delay:i*0.07, duration:0.28 }}>
                   <Link href={href} onClick={() => setMenuOpen(false)}
-                    style={{ fontFamily:"var(--font-cormorant)", fontSize:36, fontWeight:300, color:"var(--cream)", textDecoration:"none", padding:"14px 0", borderBottom:"1px solid rgba(244,239,228,0.07)", display:"block" }}
+                    style={{ fontFamily:"var(--font-montserrat)", fontSize:28, fontWeight:300, color:"var(--cream)", textDecoration:"none", padding:"14px 0", borderBottom:"1px solid rgba(244,239,228,0.07)", display:"block" }}
                   >{label}</Link>
                 </motion.div>
               ))}

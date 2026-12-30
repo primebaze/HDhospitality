@@ -1,3 +1,4 @@
+import { revalidatePath } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
 import { requireAdmin } from "@/lib/adminAuth";
@@ -43,5 +44,6 @@ export async function POST(req: NextRequest) {
     .single();
 
   if (error) return serverError(error);
+  revalidatePath("/careers");
   return NextResponse.json(data, { status: 201 });
 }

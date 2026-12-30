@@ -1,3 +1,4 @@
+import { revalidatePath } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
 import { requireAdmin } from "@/lib/adminAuth";
@@ -44,6 +45,7 @@ export async function PUT(
     .single();
 
   if (error) return serverError(error);
+  revalidatePath("/careers");
   return NextResponse.json(data);
 }
 
@@ -57,5 +59,6 @@ export async function DELETE(
   const { id } = await params;
   const { error } = await supabase.from("jobs").delete().eq("id", id);
   if (error) return serverError(error);
+  revalidatePath("/careers");
   return NextResponse.json({ ok: true });
 }

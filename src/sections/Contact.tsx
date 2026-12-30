@@ -21,7 +21,7 @@ export default function Contact() {
         <motion.h2
           initial={{ opacity:0, y:30 }} animate={inView ? {opacity:1,y:0} : {}}
           transition={{ duration:0.8, ease:"easeOut", delay:0.1 }}
-          style={{ fontFamily:"var(--font-cormorant)", fontSize: isMobile ? "clamp(44px,11vw,64px)" : "clamp(52px,6vw,84px)", fontWeight:300, lineHeight:0.95, color:"var(--ink)", marginBottom: isMobile ? 40 : 56 }}
+          style={{ fontFamily:"var(--font-montserrat)", fontSize: isMobile ? "clamp(24px,8.2vw,49px)" : "clamp(42px,4.8vw,67px)", fontWeight:300, lineHeight:1.05, letterSpacing:"-0.02em", color:"var(--ink)", marginBottom: isMobile ? 40 : 56 }}
         >
           Let&apos;s build something<br /><em style={{ fontStyle:"italic", color:"var(--rust)" }}>remarkable.</em>
         </motion.h2>
@@ -46,12 +46,12 @@ export default function Contact() {
 
           <div style={{ display:"flex", flexDirection:"column", gap:4 }}>
             <a href="mailto:hello@hdrestaurantgroup.com"
-              style={{ fontSize:13, color:"var(--muted)", textDecoration:"none", letterSpacing:"0.04em", transition:"color 0.2s" }}
+              style={{ fontSize:15, fontWeight:500, color:"rgba(15,14,13,0.8)", textDecoration:"none", letterSpacing:"0.04em", transition:"color 0.2s" }}
               onMouseEnter={e => { (e.currentTarget as HTMLElement).style.color = "var(--ink)"; }}
-              onMouseLeave={e => { (e.currentTarget as HTMLElement).style.color = "var(--muted)"; }}>
+              onMouseLeave={e => { (e.currentTarget as HTMLElement).style.color = "rgba(15,14,13,0.8)"; }}>
               hello@hdrestaurantgroup.com
             </a>
-            <span style={{ fontSize:13, color:"var(--muted)", letterSpacing:"0.04em" }}>020 3904 6977</span>
+            <span style={{ fontSize:15, fontWeight:500, color:"rgba(15,14,13,0.8)", letterSpacing:"0.04em" }}>020 3904 6977</span>
           </div>
         </motion.div>
       </div>

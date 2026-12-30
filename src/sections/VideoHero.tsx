@@ -8,12 +8,12 @@ export default function VideoHero() {
   return (
     <section style={{ position: "relative", height: "100svh", overflow: "hidden", background: "#0A0907" }}>
 
-      {/* Video background — replace /videos/hero.mp4 with your own file */}
+      {/* Video background — Pexels clip 7008569, free for commercial use */}
       <video
-        autoPlay muted loop playsInline
-        style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", opacity: 0.65 }}
+        autoPlay muted loop playsInline poster="/hero-dining.jpg"
+        style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", objectPosition: isMobile ? "45% 50%" : "50% 40%", opacity: 0.65 }}
       >
-        <source src="/hd.mp4" type="video/mp4" />
+        <source src="/hero-dining.mp4" type="video/mp4" />
       </video>
 
       {/* Gradient overlay */}
@@ -36,24 +36,26 @@ export default function VideoHero() {
           style={{ display: "flex", alignItems: "center", gap: 14, marginBottom: isMobile ? 20 : 28 }}
         >
           <div style={{ width: 28, height: 1, background: "var(--rust)" }} />
-          <span style={{ fontSize: 10, letterSpacing: "0.4em", textTransform: "uppercase", color: "rgba(244,239,228,0.6)" }}>
+          <span style={{ fontSize: 10, letterSpacing: "0.4em", textTransform: "uppercase", color: "rgba(244,239,228,0.8)" }}>
             Hospitality Group · Est. 2026
           </span>
         </motion.div>
 
         {/* Headline */}
-        <div style={{ overflow: "hidden", marginBottom: isMobile ? 36 : 48 }}>
+        <div style={{ overflow: "hidden", marginBottom: isMobile ? 30 : 36 }}>
           {["HD Restaurant", "Group"].map((line, i) => (
-            <div key={line} style={{ overflow: "hidden" }}>
+            <div key={line} style={{ overflow: "hidden", fontSize: isMobile ? "clamp(34px,10.7vw,61px)" : "clamp(58px,6.4vw,90px)", marginBottom: i === 0 ? "-0.14em" : 0 }}>
               <motion.h1
                 initial={{ y: "110%" }}
                 animate={{ y: "0%" }}
                 transition={{ duration: 1, ease: "easeOut", delay: 0.45 + i * 0.12 }}
                 style={{
-                  fontFamily: "var(--font-cormorant)",
-                  fontSize: isMobile ? "clamp(52px,14vw,80px)" : "clamp(72px,8vw,112px)",
+                  fontFamily: "var(--font-montserrat)",
+                  fontSize: "inherit",
                   fontWeight: 300,
-                  lineHeight: 0.92,
+                  lineHeight: 1.02,
+                  letterSpacing: "-0.02em",
+                  paddingBottom: "0.14em", // room for the "p" inside the clipped line
                   color: "#F4EFE4",
                   margin: 0,
                 }}
@@ -100,7 +102,7 @@ export default function VideoHero() {
           position: "absolute", bottom: isMobile ? 28 : 36, right: isMobile ? 24 : 60,
           display: "flex", alignItems: "center", gap: 12,
           fontSize: 10, letterSpacing: "0.3em", textTransform: "uppercase",
-          color: "rgba(244,239,228,0.3)", zIndex: 1,
+          color: "rgba(244,239,228,0.8)", zIndex: 1,
         }}
       >
         Scroll <div className="tick" style={{ width: 1, height: 32, background: "rgba(244,239,228,0.2)" }} />

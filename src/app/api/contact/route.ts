@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { resend, FROM, ADMIN } from "@/lib/resend";
+import { sendEmail, FROM, ADMIN } from "@/lib/resend";
 import { contactFormEmail } from "@/lib/emailTemplates";
 import { rateLimit, getIp } from "@/lib/rateLimit";
 
@@ -25,7 +25,7 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    await resend.emails.send({
+    await sendEmail({
       from: FROM,
       to: ADMIN,
       replyTo: email,
@@ -36,6 +36,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: true });
   } catch (err) {
     console.error("Contact email error:", err);
-    return NextResponse.json({ error: "Failed to send message" }, { status: 500 });
+    return NextResponse.json({ error: "Sorry, your message could not be sent. Please email hello@hdrestaurantgroup.com or call 020 3904 6977." }, { status: 500 });
   }
 }

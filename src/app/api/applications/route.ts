@@ -1,6 +1,6 @@
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
-import { resend, FROM, ADMIN } from "@/lib/resend";
+import { sendEmail, FROM, ADMIN } from "@/lib/resend";
 import { applicationReceived, adminNewApplication } from "@/lib/emailTemplates";
 import { requireAdmin } from "@/lib/adminAuth";
 import { rateLimit, getIp } from "@/lib/rateLimit";
@@ -73,18 +73,23 @@ export async function POST(req: NextRequest) {
     if (dbError) return serverError(dbError);
 
     const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://hdrestaurantgroup.com";
-    Promise.all([
-      resend.emails.send({
-        from: FROM, to: email, replyTo: ADMIN,
-        subject: `Application Received — ${jobTitle}`,
-        html: applicationReceived(name, jobTitle),
-      }),
-      resend.emails.send({
-        from: FROM, to: ADMIN,
-        subject: `New Application: ${name} — ${jobTitle}`,
-        html: adminNewApplication(name, email, jobTitle, city, `${siteUrl}/admin`),
-      }),
-    ]).catch(err => console.error("Email error:", err));
+    // `after` keeps the server alive until both emails are done; without it the
+    // function can stop as soon as the response is sent and the emails are lost.
+    after(async () => {
+      const results = await Promise.allSettled([
+        sendEmail({
+          from: FROM, to: email, replyTo: ADMIN,
+          subject: `Application Received — ${jobTitle}`,
+          html: applicationReceived(name, jobTitle),
+        }),
+        sendEmail({
+          from: FROM, to: ADMIN,
+          subject: `New Application: ${name} — ${jobTitle}`,
+          html: adminNewApplication(name, email, jobTitle, city, `${siteUrl}/admin`),
+        }),
+      ]);
+      for (const r of results) if (r.status === "rejected") console.error("Application email error:", r.reason);
+    });
 
     return NextResponse.json({ success: true, id: newApp.id }, { status: 201 });
   } catch (err) {
